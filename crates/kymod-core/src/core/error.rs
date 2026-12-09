@@ -70,6 +70,31 @@ pub enum AppError {
 
     #[error("Invalid archive '{path}': {reason}")]
     ArchiveInvalid { path: String, reason: String },
+
+    #[error("Game is currently running ({process}); close it before modifying files")]
+    GameRunning { process: String },
+
+    #[error("Write permission required for '{path}'")]
+    PermissionRequired { path: String },
+
+    #[error("Insufficient disk space at '{path}': need {required_bytes} bytes, only {available_bytes} bytes available")]
+    InsufficientDiskSpace {
+        path: String,
+        required_bytes: u64,
+        available_bytes: u64,
+    },
+
+    #[error("Installation blocked: {reason}")]
+    InstallBlocked { reason: String },
+
+    #[error("Stale backup for '{game_id}': {reason}")]
+    StaleBackup { game_id: String, reason: String },
+
+    #[error("Invalid PAK format at '{path}': {reason}")]
+    PakFormat { path: String, reason: String },
+
+    #[error("Unsupported installation strategy: {strategy}")]
+    UnsupportedStrategy { strategy: String },
 }
 
 impl AppError {
@@ -99,6 +124,13 @@ impl AppError {
             Self::UrlRejected { .. } => "URL_REJECTED",
             Self::Cancelled { .. } => "CANCELLED",
             Self::ArchiveInvalid { .. } => "ARCHIVE_INVALID",
+            Self::GameRunning { .. } => "GAME_RUNNING",
+            Self::PermissionRequired { .. } => "PERMISSION_REQUIRED",
+            Self::InsufficientDiskSpace { .. } => "INSUFFICIENT_DISK_SPACE",
+            Self::InstallBlocked { .. } => "INSTALL_BLOCKED",
+            Self::StaleBackup { .. } => "STALE_BACKUP",
+            Self::PakFormat { .. } => "PAK_FORMAT_ERROR",
+            Self::UnsupportedStrategy { .. } => "UNSUPPORTED_STRATEGY",
         }
     }
 
@@ -169,6 +201,35 @@ impl AppError {
             Self::ArchiveInvalid { path, reason } => Some(json!({
                 "path": path,
                 "reason": reason,
+            })),
+            Self::GameRunning { process } => Some(json!({
+                "process": process,
+            })),
+            Self::PermissionRequired { path } => Some(json!({
+                "path": path,
+            })),
+            Self::InsufficientDiskSpace {
+                path,
+                required_bytes,
+                available_bytes,
+            } => Some(json!({
+                "path": path,
+                "requiredBytes": required_bytes,
+                "availableBytes": available_bytes,
+            })),
+            Self::InstallBlocked { reason } => Some(json!({
+                "reason": reason,
+            })),
+            Self::StaleBackup { game_id, reason } => Some(json!({
+                "gameId": game_id,
+                "reason": reason,
+            })),
+            Self::PakFormat { path, reason } => Some(json!({
+                "path": path,
+                "reason": reason,
+            })),
+            Self::UnsupportedStrategy { strategy } => Some(json!({
+                "strategy": strategy,
             })),
         }
     }

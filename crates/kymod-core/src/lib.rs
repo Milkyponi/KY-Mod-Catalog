@@ -6,6 +6,7 @@
 
 pub mod catalog;
 pub mod core;
+pub mod installer;
 pub mod scanner;
 
 pub use crate::catalog::{
@@ -32,6 +33,25 @@ pub use crate::core::models::{
 };
 pub use crate::core::path_resolver::{
     normalize_rel_path, resolve_case_insensitive, resolve_safe_path,
+};
+pub use crate::installer::archive::{extract_archive_safely, ExtractSpec};
+pub use crate::installer::backup::{
+    backup_file_if_needed, check_restore_guard, delete_receipt, load_receipt,
+    quarantine_conflict_paths, receipt_path, save_receipt,
+};
+pub use crate::installer::inspector::{find_glob_matches, glob_match_segment, inspect_target};
+pub use crate::installer::preflight::{
+    run_preflight, DiskSpaceChecker, HostDiskSpaceChecker, HostProcessChecker, PreflightRequest,
+    ProcessChecker,
+};
+pub use crate::installer::strategies::heaps_pak::{
+    adler32, inspect_pak_integrity, patch_heaps_pak, restore_heaps_pak, scan_pak_header,
+    HeapsPakBackupMetadata, PakEntryMeta, PakHeader,
+};
+pub use crate::installer::tx::FileTransaction;
+pub use crate::installer::{
+    inspect_mod_archive, install_mod_from_archive, resolve_variant_subdir, restore_mod,
+    InstallContext, InstallDecision, InstallOptions, InstallOutcome, RestoreOptions,
 };
 pub use crate::scanner::manual::{check_fingerprints, validate_manual_folder, ManualFolderMatch};
 pub use crate::scanner::proton::{find_steam_proton_prefix, resolve_appdata_roaming};

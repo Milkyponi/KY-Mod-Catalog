@@ -1,0 +1,6 @@
+//! Data-driven installation strategy implementations.
+
+pub mod file_replace;
+pub mod heaps_pak;
+pub mod mod_folder_drop;
+pub mod user_appdata_drop;
