@@ -1,0 +1,19 @@
+[package]
+name = "ky-catalog-cli"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Creator QA & catalog management CLI for KY-Mod Catalog"
+
+[dependencies]
+kymod-core = { path = "../kymod-core" }
+serde.workspace = true
+serde_json.workspace = true
+ureq.workspace = true
+url.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

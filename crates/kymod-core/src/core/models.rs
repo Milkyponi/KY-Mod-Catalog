@@ -105,6 +105,8 @@ pub struct ModSpec {
     #[serde(default)]
     pub target_subdir: String,
     #[serde(default)]
+    pub exclude_files: Vec<String>,
+    #[serde(default)]
     pub appdata_subdir: Option<String>,
     #[serde(default)]
     pub patch_entries: Vec<String>,

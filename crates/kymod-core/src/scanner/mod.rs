@@ -477,6 +477,7 @@ mod tests {
                 archive_sha256: "a".repeat(64),
                 strip_prefix: String::new(),
                 target_subdir: String::new(),
+                exclude_files: vec![],
                 appdata_subdir: None,
                 patch_entries: vec![],
                 variants: vec![],

@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/kymod-core",
+    "crates/ky-catalog-cli",
 ]
 # src-tauri will be added to members in Phase 5 once Linux WebKitGTK4.1 dev headers are installed.
 exclude = [
@@ -21,3 +22,6 @@ serde_json = "1"
 sha2 = "0.10"
 thiserror = "2"
 tempfile = "3"
+url = "2"
+ureq = { version = "2", default-features = false, features = ["tls"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }

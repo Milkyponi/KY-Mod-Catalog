@@ -58,6 +58,18 @@ pub enum AppError {
 
     #[error("Resource not found: {resource}")]
     NotFound { resource: String },
+
+    #[error("Network error for '{url}': {detail}")]
+    Network { url: String, detail: String },
+
+    #[error("URL rejected '{url}': {reason}")]
+    UrlRejected { url: String, reason: String },
+
+    #[error("Operation cancelled: {operation}")]
+    Cancelled { operation: String },
+
+    #[error("Invalid archive '{path}': {reason}")]
+    ArchiveInvalid { path: String, reason: String },
 }
 
 impl AppError {
@@ -83,6 +95,10 @@ impl AppError {
             Self::Serialization { .. } => "SERIALIZATION_ERROR",
             Self::Validation { .. } => "VALIDATION_ERROR",
             Self::NotFound { .. } => "NOT_FOUND",
+            Self::Network { .. } => "NETWORK_ERROR",
+            Self::UrlRejected { .. } => "URL_REJECTED",
+            Self::Cancelled { .. } => "CANCELLED",
+            Self::ArchiveInvalid { .. } => "ARCHIVE_INVALID",
         }
     }
 
@@ -138,6 +154,21 @@ impl AppError {
             })),
             Self::NotFound { resource } => Some(json!({
                 "resource": resource,
+            })),
+            Self::Network { url, detail } => Some(json!({
+                "url": url,
+                "detail": detail,
+            })),
+            Self::UrlRejected { url, reason } => Some(json!({
+                "url": url,
+                "reason": reason,
+            })),
+            Self::Cancelled { operation } => Some(json!({
+                "operation": operation,
+            })),
+            Self::ArchiveInvalid { path, reason } => Some(json!({
+                "path": path,
+                "reason": reason,
             })),
         }
     }

@@ -4,8 +4,16 @@
 //! hardcoding. All game metadata, installation strategies, and conflict rules
 //! are data-driven via the catalog schema.
 
+pub mod catalog;
 pub mod core;
 pub mod scanner;
+
+pub use crate::catalog::{
+    download_verified_file, fetch_catalog, part_path_for, resolve_catalog_url,
+    resolve_catalog_url_with, validate_catalog_entries, validate_catalog_url, validate_cover_url,
+    validate_download_hop, CatalogSource, DownloadOptions, DownloadProgress, DownloadSummary,
+    FetchCatalogResult, UrlPolicy, DOWNLOAD_CHUNK_SIZE, KY_MOD_CATALOG_URL_ENV,
+};
 
 pub use crate::core::config::{
     load_config, resolve_app_paths, resolve_current_app_paths, save_config, AppPaths, Platform,
