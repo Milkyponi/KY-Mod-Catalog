@@ -1,0 +1,28 @@
+name = "kymod-request-relay"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# Production custom route (uncomment and set your Cloudflare zone_name before deploying)
+# routes = [
+#   { pattern = "api.milkybrain.my.id/v1/mod-request*", zone_name = "milkybrain.my.id" }
+# ]
+
+[vars]
+GITHUB_OWNER = "Milkyponi"
+GITHUB_REPO = "ky-mod-catalog-data"
+ISSUE_LABEL = "game-request"
+MAX_REQUESTS_PER_WINDOW = "3"
+RATE_WINDOW_SECONDS = "600"
+
+# Create the KV namespace first:
+#   npx wrangler kv namespace create RATE_LIMIT_KV
+# Then replace the placeholder id below with the returned namespace id.
+[[kv_namespaces]]
+binding = "RATE_LIMIT_KV"
+id = "REPLACE_WITH_YOUR_RATE_LIMIT_KV_ID"
+
+# Runtime secret (NEVER commit or put in wrangler.toml):
+#   npx wrangler secret put GITHUB_TOKEN
+# Use a GitHub Fine-Grained PAT scoped ONLY to:
+#   Repository: Milkyponi/ky-mod-catalog-data
+#   Permissions: Issues (Read and write)

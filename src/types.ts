@@ -272,9 +272,41 @@ export interface SettingsResponse {
   installedCount: number;
 }
 
+export type GameRequestStatus = "created" | "upvoted" | "submitted" | "fallback_url";
+
 export interface GameRequestResponse {
-  status: string;
+  status: GameRequestStatus;
   issueUrl: string | null;
+  message: string;
+}
+
+export interface UpdateCheckResult {
+  currentVersion: string;
+  latestVersion: string;
+  updateAvailable: boolean;
+  releaseNotes: string;
+  publishedAt: string | null;
+  releasePageUrl: string;
+  assetName: string | null;
+  assetSizeBytes: number | null;
+  downloadUrl: string | null;
+  expectedSha256: string | null;
+  canAutoApply: boolean;
+}
+
+export type ApplyUpdateStatus = "restarting" | "installer_launched" | "open_release_page";
+
+export interface ApplyUpdateResponse {
+  status: ApplyUpdateStatus;
+  message: string;
+  targetPath: string | null;
+}
+
+export interface AppUpdateProgressEvent {
+  stage: string;
+  bytesDownloaded: number;
+  totalBytes: number | null;
+  percent: number | null;
   message: string;
 }
 

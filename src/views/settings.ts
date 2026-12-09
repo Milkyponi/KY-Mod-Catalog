@@ -1,6 +1,9 @@
 // Screen 3 — Pengaturan & Diagnostik (FigCraft Artboard 03 1:1 2x2 grid).
 
 import {
+  applyAppUpdateAction,
+  checkForAppUpdateAction,
+  openExternalUrlAction,
   openManagedFolder,
   openRequestModal,
   pushToast,
@@ -268,8 +271,70 @@ export function renderSettingsView(container: HTMLElement): void {
             </div>
             <div>
               <div class="meta-block__label">Versi Aplikasi</div>
-              <div class="meta-block__value">v${escapeHtml(s.appVersion)}</div>
+              <div class="meta-block__value" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span>v${escapeHtml(s.appVersion)}</span>
+                ${
+                  state.appUpdateInfo
+                    ? state.appUpdateInfo.updateAvailable
+                      ? `<span class="badge badge--accent">Pembaruan v${escapeHtml(state.appUpdateInfo.latestVersion)} tersedia</span>`
+                      : `<span class="badge badge--success">Versi terbaru</span>`
+                    : ""
+                }
+              </div>
             </div>
+            ${
+              state.appUpdateInfo?.updateAvailable
+                ? `<div class="inset-box inset-box--success" style="gap:8px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                      <strong>Pembaruan v${escapeHtml(state.appUpdateInfo.latestVersion)} tersedia</strong>
+                      ${
+                        state.appUpdateInfo.assetSizeBytes
+                          ? `<span class="badge badge--neutral">${escapeHtml(formatBytes(state.appUpdateInfo.assetSizeBytes))}</span>`
+                          : ""
+                      }
+                    </div>
+                    ${
+                      state.appUpdateInfo.releaseNotes
+                        ? `<div class="toggle-row__sub" style="white-space:pre-line;max-height:110px;overflow-y:auto;">${escapeHtml(state.appUpdateInfo.releaseNotes)}</div>`
+                        : ""
+                    }
+                    ${
+                      state.applyingAppUpdate && state.appUpdateProgress
+                        ? `<div class="progress-block" style="margin-top:4px;">
+                            <div class="progress-header">
+                              <span>${escapeHtml(state.appUpdateProgress.message)}</span>
+                              <span>${state.appUpdateProgress.percent ?? 0}%</span>
+                            </div>
+                            <div class="progress-track" role="progressbar" aria-valuenow="${state.appUpdateProgress.percent ?? 0}" aria-valuemin="0" aria-valuemax="100">
+                              <div class="progress-fill" style="width:${state.appUpdateProgress.percent ?? 0}%"></div>
+                            </div>
+                          </div>`
+                        : ""
+                    }
+                    <div class="settings-actions-row settings-actions-row--2" style="margin-top:4px;">
+                      <button
+                        type="button"
+                        class="btn btn--primary btn--sm"
+                        data-settings-apply-update="true"
+                        ${state.applyingAppUpdate ? "disabled" : ""}
+                      >
+                        ${icons.download}
+                        ${state.applyingAppUpdate ? "Memperbarui..." : "Perbarui Sekarang"}
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn--secondary btn--sm"
+                        data-settings-open-release="${escapeHtml(state.appUpdateInfo.releasePageUrl)}"
+                      >
+                        ${icons.external}
+                        Halaman Rilis
+                      </button>
+                    </div>
+                  </div>`
+                : state.appUpdateInfo && state.appUpdateInfo.releaseNotes
+                  ? `<div class="toggle-row__sub">${escapeHtml(state.appUpdateInfo.releaseNotes)}</div>`
+                  : ""
+            }
             <div>
               <div class="meta-block__label">Katalog Resmi (Terkunci Read-Only)</div>
               <div class="meta-block__value meta-block__value--mono">${escapeHtml(cfg.catalogUrl)}</div>
@@ -290,7 +355,16 @@ export function renderSettingsView(container: HTMLElement): void {
             </div>
           </div>
 
-          <div class="settings-actions-row settings-actions-row--2">
+          <div class="settings-actions-row">
+            <button
+              type="button"
+              class="btn btn--secondary btn--sm"
+              data-settings-check-update="true"
+              ${state.checkingAppUpdate || state.applyingAppUpdate ? "disabled" : ""}
+            >
+              ${icons.download}
+              ${state.checkingAppUpdate ? "Memeriksa..." : "Cek Pembaruan Aplikasi"}
+            </button>
             <button type="button" class="btn btn--primary btn--sm" data-settings-refresh-cat="true">
               ${icons.refresh}
               Sinkronkan Katalog
@@ -354,6 +428,22 @@ export function renderSettingsView(container: HTMLElement): void {
   // Bind secondary actions
   container.querySelectorAll<HTMLButtonElement>("[data-settings-rescan]").forEach((btn) => {
     btn.addEventListener("click", () => void refreshLibrary(false));
+  });
+
+  container.querySelector<HTMLButtonElement>("[data-settings-check-update]")?.addEventListener("click", () => {
+    void checkForAppUpdateAction();
+  });
+
+  container.querySelector<HTMLButtonElement>("[data-settings-apply-update]")?.addEventListener("click", () => {
+    void applyAppUpdateAction();
+  });
+
+  container.querySelector<HTMLButtonElement>("[data-settings-open-release]")?.addEventListener("click", (evt) => {
+    const btn = evt.currentTarget as HTMLButtonElement;
+    const url = btn.dataset.settingsOpenRelease;
+    if (url) {
+      void openExternalUrlAction(url);
+    }
   });
 
   container.querySelector<HTMLButtonElement>("[data-settings-refresh-cat]")?.addEventListener("click", () => {

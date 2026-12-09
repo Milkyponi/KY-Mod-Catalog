@@ -1,0 +1,15 @@
+{
+  "name": "kymod-request-relay",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker relay for KY-Mod Catalog game requests to GitHub Issues.",
+  "scripts": {
+    "test": "node --test test/worker.test.ts",
+    "dev": "npx wrangler dev",
+    "deploy": "npx wrangler deploy"
+  },
+  "engines": {
+    "node": ">=22.6.0"
+  }
+}

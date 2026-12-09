@@ -13,6 +13,8 @@ import {
 } from "./mockData";
 import type {
   AppConfig,
+  ApplyUpdateResponse,
+  AppUpdateProgressEvent,
   Catalog,
   CatalogResponse,
   DetectedGameView,
@@ -28,6 +30,7 @@ import type {
   PrepareInstallResponse,
   RestoreResponse,
   SettingsResponse,
+  UpdateCheckResult,
 } from "../types";
 
 export function isTauriRuntime(): boolean {
@@ -552,4 +555,50 @@ export async function openExternalLink(url: string): Promise<void> {
     return;
   }
   window.open(url, "_blank", "noopener,noreferrer");
+}
+
+// ---------------- App Auto-Updater IPC Commands ----------------
+
+export async function checkAppUpdate(): Promise<UpdateCheckResult> {
+  if (isTauriRuntime()) {
+    return invoke<UpdateCheckResult>("check_app_update");
+  }
+  await delay(220);
+  return {
+    currentVersion: "0.1.0",
+    latestVersion: "0.1.0",
+    updateAvailable: false,
+    releaseNotes: "Mode Pratinjau Browser: aplikasi menggunakan versi terbaru (v0.1.0).",
+    publishedAt: null,
+    releasePageUrl: "https://github.com/Milkyponi/KY-Mod-Catalog/releases",
+    assetName: null,
+    assetSizeBytes: null,
+    downloadUrl: null,
+    expectedSha256: null,
+    canAutoApply: false,
+  };
+}
+
+export async function applyAppUpdate(): Promise<ApplyUpdateResponse> {
+  if (isTauriRuntime()) {
+    return invoke<ApplyUpdateResponse>("apply_app_update");
+  }
+  await delay(220);
+  return {
+    status: "open_release_page",
+    message:
+      "Mode Pratinjau Browser: pembaruan otomatis hanya tersedia pada aplikasi desktop (.AppImage / Windows installer).",
+    targetPath: "https://github.com/Milkyponi/KY-Mod-Catalog/releases",
+  };
+}
+
+export async function listenAppUpdateProgress(
+  handler: (event: AppUpdateProgressEvent) => void
+): Promise<UnlistenFn> {
+  if (isTauriRuntime()) {
+    return listen<AppUpdateProgressEvent>("app-update-progress", (evt) => {
+      handler(evt.payload);
+    });
+  }
+  return () => {};
 }

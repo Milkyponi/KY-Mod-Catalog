@@ -4,6 +4,7 @@ import * as api from "../api/tauri";
 import type {
   ActiveTab,
   AppConfig,
+  AppUpdateProgressEvent,
   Catalog,
   CatalogFilter,
   CatalogGame,
@@ -20,6 +21,7 @@ import type {
   SettingsResponse,
   ToastItem,
   ToastKind,
+  UpdateCheckResult,
 } from "../types";
 import { formatUserError, parseAppError, storeLabel } from "../utils/format";
 
@@ -104,6 +106,12 @@ export interface AppState {
   requestedTitles: Set<string>;
   toasts: ToastItem[];
   modal: ActiveModal;
+
+  checkingAppUpdate: boolean;
+  applyingAppUpdate: boolean;
+  appUpdateInfo: UpdateCheckResult | null;
+  appUpdateProgress: AppUpdateProgressEvent | null;
+  appUpdateCheckedAt: number | null;
 }
 
 type Listener = () => void;
@@ -144,6 +152,12 @@ export const state: AppState = {
   requestedTitles: new Set<string>(),
   toasts: [],
   modal: null,
+
+  checkingAppUpdate: false,
+  applyingAppUpdate: false,
+  appUpdateInfo: null,
+  appUpdateProgress: null,
+  appUpdateCheckedAt: null,
 };
 
 export function subscribe(fn: Listener): () => void {
@@ -251,6 +265,11 @@ export async function bootstrap(): Promise<void> {
       };
       notify();
     }
+  });
+
+  await api.listenAppUpdateProgress((event) => {
+    state.appUpdateProgress = event;
+    notify();
   });
 
   await Promise.all([refreshSettings(true), refreshCatalog(false, true)]);
@@ -752,8 +771,10 @@ export async function submitGameRequestForm(): Promise<void> {
       };
       notify();
     }
-    if (resp.status === "submitted") {
-      pushToast("success", "Permintaan Terkirim", `Request lokalisasi untuk ${title} telah dicatat.`);
+    if (resp.status === "created" || resp.status === "submitted") {
+      pushToast("success", "Permintaan Terkirim", resp.message);
+    } else if (resp.status === "upvoted") {
+      pushToast("info", "+1 Vote Ditambahkan", resp.message);
     }
   } catch (err) {
     const info = formatUserError(err);
@@ -851,5 +872,70 @@ export async function openExternalUrlAction(url: string): Promise<void> {
   } catch (err) {
     const info = formatUserError(err);
     pushToast("danger", info.title, info.message, 5000);
+  }
+}
+
+// ---------------- App Auto-Updater Actions ----------------
+
+export async function checkForAppUpdateAction(): Promise<void> {
+  if (state.checkingAppUpdate || state.applyingAppUpdate) return;
+  state.checkingAppUpdate = true;
+  notify();
+  try {
+    const result = await api.checkAppUpdate();
+    state.appUpdateInfo = result;
+    state.appUpdateCheckedAt = Date.now();
+    if (result.updateAvailable) {
+      pushToast(
+        "info",
+        `Pembaruan v${result.latestVersion} Tersedia`,
+        `Versi terbaru v${result.latestVersion} siap diunduh.`
+      );
+    } else {
+      pushToast(
+        "success",
+        "Aplikasi Sudah Terbaru",
+        `KY-Mod Catalog v${result.currentVersion} adalah versi terbaru.`
+      );
+    }
+  } catch (err) {
+    const info = formatUserError(err);
+    state.lastError = `${info.code}: ${info.message}`;
+    pushToast("danger", info.title, info.message, 6000);
+  } finally {
+    state.checkingAppUpdate = false;
+    notify();
+  }
+}
+
+export async function applyAppUpdateAction(): Promise<void> {
+  if (state.applyingAppUpdate) return;
+  state.applyingAppUpdate = true;
+  state.appUpdateProgress = {
+    stage: "checking",
+    bytesDownloaded: 0,
+    totalBytes: state.appUpdateInfo?.assetSizeBytes ?? null,
+    percent: 0,
+    message: "Menyiapkan pembaruan aplikasi...",
+  };
+  notify();
+  try {
+    const res = await api.applyAppUpdate();
+    if (res.status === "restarting" || res.status === "installer_launched") {
+      pushToast("success", "Pembaruan Diterapkan", res.message, 8000);
+    } else {
+      pushToast("info", "Unduh dari Halaman Rilis", res.message, 6000);
+      if (res.targetPath && res.targetPath.startsWith("http")) {
+        await openExternalUrlAction(res.targetPath);
+      }
+    }
+  } catch (err) {
+    const info = formatUserError(err);
+    state.lastError = `${info.code}: ${info.message}`;
+    pushToast("danger", info.title, info.message, 6000);
+  } finally {
+    state.applyingAppUpdate = false;
+    state.appUpdateProgress = null;
+    notify();
   }
 }

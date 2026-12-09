@@ -514,26 +514,54 @@ function renderRequestModal(modal: RequestModalState): string {
   const stores = ["Steam", "Epic", "GOG", "Heroic", "Faugus", "Lutris", "Manual"];
 
   if (modal.response) {
-    const isDirect = modal.response.status === "submitted";
+    const status = modal.response.status;
+    const isCreated = status === "created" || status === "submitted";
+    const isUpvoted = status === "upvoted";
+    const badgeClass = isCreated
+      ? "badge--success"
+      : isUpvoted
+        ? "badge--accent"
+        : "badge--info";
+    const badgeText = isCreated
+      ? "Request Baru Dibuat"
+      : isUpvoted
+        ? "+1 Vote Ditambahkan"
+        : "Siap Dikirim via GitHub";
+    const headingText = isCreated
+      ? `Request Terkirim — ${modal.title}`
+      : isUpvoted
+        ? `Suara (+1 Vote) Tercatat — ${modal.title}`
+        : `Request Lokalisasi — ${modal.title}`;
+    const boxClass = isCreated || isUpvoted ? "inset-box inset-box--success" : "inset-box";
+
     return `
       <div class="modal-card modal-card--success" role="dialog" aria-modal="true" aria-labelledby="modal-heading">
         <div class="modal-top">
           <div class="modal-context">
-            <span class="badge ${isDirect ? "badge--success" : "badge--info"}">
-              ${isDirect ? "Permintaan Terkirim" : "Siap Dikirim via GitHub"}
+            <span class="badge ${badgeClass}">
+              ${badgeText}
             </span>
           </div>
           <button type="button" class="btn--icon" data-modal-close aria-label="Tutup dialog">${icons.close}</button>
         </div>
-        <h2 class="modal-title" id="modal-heading">Request Lokalisasi — ${escapeHtml(modal.title)}</h2>
-        <p class="modal-body">${escapeHtml(modal.response.message)}</p>
+        <h2 class="modal-title" id="modal-heading">${escapeHtml(headingText)}</h2>
+        <div class="${boxClass}">
+          <strong>${
+            isCreated
+              ? "Issue antrean lokalisasi baru telah dibuat."
+              : isUpvoted
+                ? "Game ini sudah ada di antrean — dukungan Anda telah dihitung (+1)."
+                : "Lanjutkan pengiriman melalui halaman GitHub Issue."
+          }</strong>
+          <span>${escapeHtml(modal.response.message)}</span>
+        </div>
         <div class="modal-footer">
           <button type="button" class="btn btn--secondary" data-modal-close>Tutup</button>
           ${
             modal.response.issueUrl
               ? `<button type="button" class="btn btn--primary" data-open-url="${escapeHtml(modal.response.issueUrl)}">
                   ${icons.external}
-                  Buka Tautan GitHub Issue
+                  Buka Issue di GitHub
                 </button>`
               : ""
           }

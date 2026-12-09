@@ -40,6 +40,8 @@ pub fn run() {
             commands::settings::save_settings,
             commands::settings::open_folder,
             commands::request::submit_game_request,
+            commands::updater::check_app_update,
+            commands::updater::apply_app_update,
         ])
         .run(tauri::generate_context!());
 

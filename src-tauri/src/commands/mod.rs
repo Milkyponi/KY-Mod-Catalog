@@ -5,3 +5,4 @@ pub mod install;
 pub mod library;
 pub mod request;
 pub mod settings;
+pub mod updater;

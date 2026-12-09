@@ -8,6 +8,7 @@ pub mod catalog;
 pub mod core;
 pub mod installer;
 pub mod scanner;
+pub mod updater;
 
 pub use crate::catalog::{
     download_verified_file, fetch_catalog, part_path_for, resolve_catalog_url,
@@ -57,4 +58,10 @@ pub use crate::scanner::manual::{check_fingerprints, validate_manual_folder, Man
 pub use crate::scanner::proton::{find_steam_proton_prefix, resolve_appdata_roaming};
 pub use crate::scanner::{
     scan_library, slugify, GameStoreScanner, RawDetectedGame, ScanContext, ScanOutput, ScanWarning,
+};
+pub use crate::updater::{
+    apply_linux_appimage_swap, check_for_app_update, extract_sha256_digest,
+    prepare_and_stage_update, select_platform_asset, validate_release_api_url, ReleaseAsset,
+    ReleaseManifest, SelectedReleaseAsset, SemVer, UpdateCheckResult, OFFICIAL_RELEASES_PAGE_URL,
+    OFFICIAL_RELEASE_API_URL,
 };
