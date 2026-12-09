@@ -2,10 +2,10 @@ name = "kymod-request-relay"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 
-# Production custom route (uncomment and set your Cloudflare zone_name before deploying)
-# routes = [
-#   { pattern = "api.milkybrain.my.id/v1/mod-request*", zone_name = "milkybrain.my.id" }
-# ]
+# Production custom domain (Cloudflare auto-provisions DNS + TLS for api.milkybrain.my.id)
+routes = [
+  { pattern = "api.milkybrain.my.id", custom_domain = true }
+]
 
 [vars]
 GITHUB_OWNER = "Milkyponi"
@@ -19,7 +19,7 @@ RATE_WINDOW_SECONDS = "600"
 # Then replace the placeholder id below with the returned namespace id.
 [[kv_namespaces]]
 binding = "RATE_LIMIT_KV"
-id = "REPLACE_WITH_YOUR_RATE_LIMIT_KV_ID"
+id = "2e3544ee6f4b4c04b07ba8a47efe20ff"
 
 # Runtime secret (NEVER commit or put in wrangler.toml):
 #   npx wrangler secret put GITHUB_TOKEN

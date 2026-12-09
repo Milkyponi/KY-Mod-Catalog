@@ -30,6 +30,7 @@ function buildHeaders(token: string, hasJsonBody = false): Record<string, string
     Accept: "application/vnd.github+json",
     "X-GitHub-Api-Version": "2022-11-28",
     "User-Agent": "kymod-request-relay/1.0",
+    "Cache-Control": "no-cache",
   };
   if (hasJsonBody) {
     headers["Content-Type"] = "application/json";
@@ -129,7 +130,8 @@ export async function submitGameRequest(
   const listResponse = await fetchImpl(listUrl, {
     method: "GET",
     headers: buildHeaders(config.token),
-  });
+    cache: "no-store",
+  } as RequestInit);
 
   if (!listResponse.ok) {
     throw new Error(`GitHub list issues failed with status ${listResponse.status}`);
