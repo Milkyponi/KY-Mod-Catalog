@@ -5,6 +5,7 @@
 //! are data-driven via the catalog schema.
 
 pub mod core;
+pub mod scanner;
 
 pub use crate::core::config::{
     load_config, resolve_app_paths, resolve_current_app_paths, save_config, AppPaths, Platform,
@@ -23,4 +24,9 @@ pub use crate::core::models::{
 };
 pub use crate::core::path_resolver::{
     normalize_rel_path, resolve_case_insensitive, resolve_safe_path,
+};
+pub use crate::scanner::manual::{check_fingerprints, validate_manual_folder, ManualFolderMatch};
+pub use crate::scanner::proton::{find_steam_proton_prefix, resolve_appdata_roaming};
+pub use crate::scanner::{
+    scan_library, slugify, GameStoreScanner, RawDetectedGame, ScanContext, ScanOutput, ScanWarning,
 };
