@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="mfs_mag" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#B01F69"/>
+      <stop offset="100%" stop-color="#6B0F3E"/>
+    </linearGradient>
+    <clipPath id="mfs_clip">
+      <polygon points="56,56 220,38 258,98 446,78 468,388 394,462 78,462 44,174"/>
+    </clipPath>
+  </defs>
+  <!-- Slightly stronger outer dark border for Windows Light Mode small taskbars -->
+  <polygon points="48,46 226,28 264,88 456,68 478,392 400,472 70,472 34,172" fill="#09080D" stroke="#09080D" stroke-width="34" stroke-linejoin="round"/>
+  <polygon points="48,46 226,28 264,88 456,68 478,392 400,472 70,472 34,172" fill="#09080D" stroke="#F4F2F7" stroke-width="14" stroke-linejoin="miter"/>
+  <g clip-path="url(#mfs_clip)">
+    <polygon points="36,36 244,20 264,100 36,124" fill="#DF78AE"/>
+    <polygon points="32,122 464,74 476,472 32,472" fill="#13101B"/>
+    <polygon points="32,122 464,74 470,290 140,468" fill="url(#mfs_mag)"/>
+    <line x1="36" y1="122" x2="255" y2="98" stroke="#09080D" stroke-width="12"/>
+  </g>
+  <!-- Solid high-contrast un-sliced 'MOD' for razor-sharp 16px/24px ICO readability -->
+  <g transform="translate(24, 16) rotate(-5.5 256 250) scale(0.89 0.94)" transform-origin="256 250" fill="#F4F2F7" stroke="#09080D" stroke-width="8" stroke-linejoin="round">
+    <polygon points="66,164 106,164 138,242 170,164 210,164 210,336 172,336 172,240 146,300 130,300 104,240 104,336 66,336"/>
+    <path fill-rule="evenodd" d="M 248,164 L 302,164 L 326,188 L 326,312 L 302,336 L 248,336 L 224,312 L 224,188 Z M 260,202 L 260,298 L 290,298 L 290,202 Z"/>
+    <path fill-rule="evenodd" d="M 342,164 L 410,164 L 440,194 L 440,306 L 410,336 L 342,336 Z M 378,202 L 378,298 L 396,298 L 404,290 L 404,210 L 396,202 Z"/>
+  </g>
+</svg>

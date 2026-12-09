@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="mf_mag" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#B01F69"/>
+      <stop offset="100%" stop-color="#6B0F3E"/>
+    </linearGradient>
+    <linearGradient id="mf_bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#17131E"/>
+      <stop offset="100%" stop-color="#0B090F"/>
+    </linearGradient>
+    <clipPath id="mf_inner_clip">
+      <polygon points="56,56 220,38 258,98 446,78 468,388 394,462 78,462 44,174"/>
+    </clipPath>
+  </defs>
+
+  <!-- Outer Catalog Folder Shield (double-bordered KY-Poni sticker DNA) -->
+  <polygon points="48,46 226,28 264,88 456,68 478,392 400,472 70,472 34,172" fill="#09080D" stroke="#09080D" stroke-width="26" stroke-linejoin="round"/>
+  <polygon points="48,46 226,28 264,88 456,68 478,392 400,472 70,472 34,172" fill="#09080D" stroke="#F4F2F7" stroke-width="12" stroke-linejoin="miter"/>
+  <polygon points="56,56 220,38 258,98 446,78 468,388 394,462 78,462 44,174" fill="url(#mf_bg)"/>
+
+  <!-- Interior clipped strictly inside inner rim -->
+  <g clip-path="url(#mf_inner_clip)">
+    <polygon points="36,36 244,20 264,100 36,124" fill="#DF78AE"/>
+    <polygon points="32,122 464,74 476,472 32,472" fill="url(#mf_bg)"/>
+    <polygon points="32,122 464,74 470,264 156,468" fill="url(#mf_mag)"/>
+    <line x1="36" y1="122" x2="255" y2="98" stroke="#09080D" stroke-width="9"/>
+  </g>
+
+  <!-- Outlined catalog shelf bars cleanly nested in lower-right dark pocket -->
+  <rect x="292" y="388" width="128" height="20" rx="3" fill="#DF78AE" stroke="#09080D" stroke-width="6"/>
+  <rect x="292" y="420" width="96" height="20" rx="3" fill="#F4F2F7" stroke="#09080D" stroke-width="6"/>
+
+  <!-- Centered & balanced 'MOD' wordmark (exact KY-Poni chunky polygon DNA) -->
+  <g transform="translate(26, 4) rotate(-5.5 256 250) scale(0.88 0.90)" transform-origin="256 250">
+    <!-- Clean hard offset drop shadow (down-right only, zero stray top-left spikes) -->
+    <g transform="translate(10, 11)" fill="#09080D" opacity="0.88">
+      <!-- M shadow -->
+      <polygon points="68,164 106,164 106,336 68,336"/>
+      <polygon points="94,164 118,164 138,226 158,164 182,164 148,278 128,278"/>
+      <polygon points="170,164 208,164 208,336 170,336"/>
+      <!-- O shadow -->
+      <polygon points="248,164 300,164 324,188 324,312 300,336 248,336 224,312 224,188"/>
+      <!-- D shadow -->
+      <polygon points="342,164 410,164 440,194 440,306 410,336 342,336"/>
+    </g>
+
+    <!-- Crisp White 'M' (clean unified center V-chevron + 2 overlapping front pillars) -->
+    <g stroke="#09080D" stroke-width="10" stroke-linejoin="round" fill="#F4F2F7">
+      <!-- Unified clean center V (zero jagged collision!) -->
+      <polygon points="94,164 118,164 138,226 158,164 182,164 150,276 126,276"/>
+      <!-- Front left & right vertical pillars (KY-Poni layered bar energy) -->
+      <polygon points="68,164 104,164 104,336 68,336"/>
+      <polygon points="172,164 208,164 208,336 172,336"/>
+    </g>
+
+    <!-- Crisp White 'O' (symmetrical beveled octagon + generous counter + signature diagonal cuts) -->
+    <g stroke="#09080D" stroke-width="10" stroke-linejoin="round">
+      <path fill="#F4F2F7" fill-rule="evenodd"
+            d="M 248,164 L 300,164 L 324,188 L 324,312 L 300,336 L 248,336 L 224,312 L 224,188 Z
+               M 258,200 L 258,300 L 290,300 L 290,200 Z"/>
+      <line x1="224" y1="224" x2="258" y2="216" stroke="#09080D" stroke-width="8"/>
+      <line x1="290" y1="284" x2="324" y2="276" stroke="#09080D" stroke-width="8"/>
+    </g>
+
+    <!-- Crisp White 'D' (symmetrical 30px top & bottom bevels + overlapping front stem) -->
+    <g stroke="#09080D" stroke-width="10" stroke-linejoin="round">
+      <path fill="#F4F2F7" fill-rule="evenodd"
+            d="M 356,164 L 410,164 L 440,194 L 440,306 L 410,336 L 356,336 Z
+               M 378,200 L 378,300 L 396,300 L 406,290 L 406,210 L 396,200 Z"/>
+      <polygon points="342,164 378,164 378,336 342,336" fill="#F4F2F7"/>
+    </g>
+  </g>
+</svg>

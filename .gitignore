@@ -1,0 +1,25 @@
+# Rust & Tauri build outputs
+target/
+src-tauri/target/
+src-tauri/gen/
+*.AppImage
+*.exe
+*.msi
+*.deb
+*.rpm
+
+# Frontend & Node
+node_modules/
+dist/
+.vite/
+
+# OS & Editor noise
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+
+# Milky Brain Internal Blueprints & Local Tracking (kept out of public repo)
+_internal/
+PROJECT.md
+changelogs/
