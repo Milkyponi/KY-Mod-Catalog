@@ -1,0 +1,135 @@
+name: Build & Release KY-Mod Catalog
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    name: Verify Rust, Frontend & Worker Tests
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux Tauri dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev patchelf
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: swatinem/rust-cache@v2
+
+      - name: Install frontend dependencies & build
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm run build
+
+      - name: Run Rust workspace tests & Clippy
+        run: |
+          cargo test --workspace
+          cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run Worker tests
+        working-directory: worker
+        run: node --test
+
+  build:
+    name: Package (${{ matrix.platform }})
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-amd64
+            os: ubuntu-22.04
+            bundles: appimage
+          - platform: windows-x64
+            os: windows-latest
+            bundles: nsis
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux packaging deps
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev patchelf fuse libfuse2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build Tauri bundle (${{ matrix.bundles }})
+        env:
+          NO_STRIP: "true"
+        run: npm run tauri build -- --bundles ${{ matrix.bundles }}
+
+      - name: Collect & standardize artifact names (no spaces)
+        shell: bash
+        run: |
+          mkdir -p release-artifacts
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "${{ matrix.platform }}" = "linux-amd64" ]; then
+            APPIMAGE=$(find target/release/bundle/appimage -maxdepth 1 -name '*.AppImage' | head -n 1)
+            cp "$APPIMAGE" "release-artifacts/KY-Mod-Catalog-${VERSION}-linux-amd64.AppImage"
+          else
+            EXE=$(find target/release/bundle/nsis -maxdepth 1 -name '*-setup.exe' | head -n 1)
+            cp "$EXE" "release-artifacts/KY-Mod-Catalog-${VERSION}-windows-x64-setup.exe"
+          fi
+          sha256sum release-artifacts/* > "release-artifacts/SHA256SUMS-${{ matrix.platform }}.txt"
+          ls -lh release-artifacts/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kymod-${{ matrix.platform }}
+          path: release-artifacts/*
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: all-artifacts
+          merge-multiple: true
+
+      - name: Combine SHA256SUMS
+        run: |
+          cat all-artifacts/SHA256SUMS-*.txt > all-artifacts/SHA256SUMS.txt
+          rm -f all-artifacts/SHA256SUMS-*.txt
+          ls -lh all-artifacts/
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" all-artifacts/* \
+            --title "KY-Mod Catalog ${GITHUB_REF_NAME}" \
+            --notes "Official Indonesian game localization catalog & safe installer for Linux (.AppImage) and Windows (NSIS installer)." \
+            --draft
