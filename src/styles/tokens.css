@@ -1,0 +1,184 @@
+/* KY-Mod Catalog — Design Tokens (Synced 1:1 with FigCraft Anti-Slop Boards)
+ * Dials: ENERGY 2 / RHYTHM 2 / MOTION 1
+ * Matte 1px borders, zero glassmorphism, zero neon glow, WCAG AA verified.
+ */
+
+:root {
+  /* Core Surfaces */
+  --bg-canvas: #0B0A0F;
+  --bg-sidebar: #131118;
+  --bg-card: #16131E;
+  --bg-card-elev: #1D1928;
+  --bg-input: #100E15;
+  --bg-active-nav: #201B2D;
+
+  /* Borders */
+  --border: #2B253A;
+  --border-strong: #433B59;
+
+  /* Milkyponi Signature Accent (Dark Magenta — key interactive moments only) */
+  --accent: #9E195D;
+  --accent-hover: #B51F6B;
+  --accent-tint: #2E1323;
+  --accent-border: #6B274C;
+  --accent-text: #F6A8D0;
+
+  /* Typography Ink */
+  --text-primary: #F3F1F6;
+  --text-secondary: #CFC9DD;
+  --text-muted: #B5AEC6;
+
+  /* Semantic Status Tokens (WCAG AA >= 7:1) */
+  --success-bg: #112B26;
+  --success-fg: #5EEAD4;
+  --success-border: #1E4D44;
+
+  --warn-bg: #2E1D15;
+  --warn-fg: #F5A97F;
+  --warn-border: #633D29;
+
+  --danger-bg: #30151A;
+  --danger-fg: #FCA5A5;
+  --danger-border: #6A2A34;
+
+  --info-bg: #15243A;
+  --info-fg: #93C5FD;
+  --info-border: #2A4A73;
+
+  /* Typography Stacks (CSP-safe: system & local fonts, zero external requests) */
+  --font-display: 'Red Hat Display', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-body: 'Red Hat Text', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'Source Code Pro', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Radii Scale (Deliberate, non-pill defaults) */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  /* Spacing & Shell Dimensions */
+  --sidebar-width: 240px;
+  --sidebar-collapsed: 72px;
+
+  /* Elevation (used strictly on floating modals & toasts) */
+  --shadow-modal: 0 20px 56px rgba(0, 0, 0, 0.65);
+  --shadow-toast: 0 10px 28px rgba(0, 0, 0, 0.5);
+
+  /* Motion (MOTION 1: crisp functional transitions only) */
+  --transition-fast: 140ms ease;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  margin: 0;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+p {
+  margin: 0;
+}
+
+code,
+pre,
+.mono {
+  font-family: var(--font-mono);
+}
+
+/* Base-layer interaction affordances (antislop-human R-39) */
+button,
+[role="button"],
+a[href],
+select,
+summary,
+label[for] {
+  cursor: pointer;
+}
+
+button {
+  font-family: var(--font-body);
+  font-size: inherit;
+  color: inherit;
+}
+
+button:disabled,
+input:disabled,
+select:disabled {
+  cursor: not-allowed;
+  opacity: 0.52;
+}
+
+input,
+textarea,
+select {
+  font-family: var(--font-body);
+  color: var(--text-primary);
+}
+
+/* High-contrast keyboard focus ring (WCAG 1.4.11 & R-32) */
+:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* Clean dark scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-canvas);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
+}

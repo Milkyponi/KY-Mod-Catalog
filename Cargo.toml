@@ -3,9 +3,6 @@ resolver = "2"
 members = [
     "crates/kymod-core",
     "crates/ky-catalog-cli",
-]
-# src-tauri will be added to members in Phase 5 once Linux WebKitGTK4.1 dev headers are installed.
-exclude = [
     "src-tauri",
 ]
 
