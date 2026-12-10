@@ -3,19 +3,19 @@
   <h1>KY-Mod Catalog</h1>
   <p><strong>Aplikasi katalog &amp; installer resmi mod lokalisasi Bahasa Indonesia oleh Milkyponi</strong></p>
   <p>
-    <a href="https://github.com/Milkyponi/KY-Mod-Catalog/releases/tag/v1.0.0">
-      <img src="https://img.shields.io/badge/Release-v1.0.0-9E195D?style=for-the-badge" alt="Release v1.0.0" />
+    <a href="https://github.com/Milkyponi/KY-Mod-Catalog/releases/tag/v1.1.0">
+      <img src="https://img.shields.io/badge/Release-v1.1.0-9E195D?style=for-the-badge" alt="Release v1.1.0" />
     </a>
     <img src="https://img.shields.io/badge/Linux-AppImage-16131E?style=for-the-badge&logo=linux&logoColor=white" alt="Linux AppImage" />
     <img src="https://img.shields.io/badge/Windows-NSIS_Installer_(3.3_MB)-16131E?style=for-the-badge&logo=windows&logoColor=white" alt="Windows Installer" />
     <img src="https://img.shields.io/badge/Core-Rust_+_Tauri_v2-16131E?style=for-the-badge&logo=rust&logoColor=white" alt="Rust + Tauri v2" />
   </p>
   <p>
-    <a href="https://github.com/Milkyponi/KY-Mod-Catalog/releases/download/v1.0.0/KY-Mod-Catalog-1.0.0-linux-amd64.AppImage"><strong>Unduh Linux (.AppImage)</strong></a>
+    <a href="https://github.com/Milkyponi/KY-Mod-Catalog/releases/download/v1.1.0/KY-Mod-Catalog-1.1.0-linux-amd64.AppImage"><strong>Unduh Linux (.AppImage)</strong></a>
     &nbsp;&middot;&nbsp;
-    <a href="https://github.com/Milkyponi/KY-Mod-Catalog/releases/download/v1.0.0/KY-Mod-Catalog-1.0.0-windows-x64-setup.exe"><strong>Unduh Windows (Installer .exe)</strong></a>
+    <a href="https://github.com/Milkyponi/KY-Mod-Catalog/releases/download/v1.1.0/KY-Mod-Catalog-1.1.0-windows-x64-setup.exe"><strong>Unduh Windows (Installer .exe)</strong></a>
     &nbsp;&middot;&nbsp;
-    <a href="https://github.com/Milkyponi/KY-Mod-Catalog/releases/tag/v1.0.0"><strong>Catatan Rilis &amp; SHA-256</strong></a>
+    <a href="https://github.com/Milkyponi/KY-Mod-Catalog/releases/tag/v1.1.0"><strong>Catatan Rilis &amp; SHA-256</strong></a>
   </p>
 </div>
 
@@ -47,6 +47,7 @@ Menggunakan antarmuka gelap native Windows 11 dengan mode *Standard User + UAC O
 ## Fitur Utama
 
 - **11 Mod Lokalisasi Resmi Siap Pasang:** *Hades, Hades II, Lies of P, Cyberpunk 2077, The Witcher 3: Wild Hunt, Atlas Fallen: Reign of Sand, Dead Cells, Danganronpa: Trigger Happy Havoc, Balatro, Metal Gear Rising: Revengeance,* dan *Clive Barker's Hellraiser: Revival*.
+- **Native Streaming Patcher (`res.pak` & AGAR `.wad`):** Patch *Dead Cells* (~500 byte backup) dan delta patch *Danganronpa* (**649 MB → 8,8 MB**, compact delta backup ~10 MB) dengan *Restore Vanilla* aman dan rekonstruksi pohon direktori penuh.
 - **Deteksi Multi-Store Otomatis:** Steam (multi-disk + Proton `compatdata`), Epic Games, Heroic Games Launcher (Legendary, GOG, Sideload), GOG Galaxy, **Faugus Launcher** (Linux), Lutris, Xbox (eksperimental), dan Folder Manual berbasis fingerprint.
 - **Declarative Manifest Engine (Nol Skrip Diam-Diam):** Tanpa eksekusi `.bat`/`.ps1`/`.sh` tersembunyi. Seluruh instalasi dijalankan oleh mesin native Rust (`kymod-core`) dengan verifikasi SHA-256, anti Zip-Slip, dan HTTP `Range` resume untuk arsip besar.
 - **Smart Pre-Install Inspector & Karantina Konflik:** Memindai direktori game sebelum menimpa berkas — memberi peringatan jelas bila file sudah tidak original dan memindahkan mod pihak ketiga yang bentrok ke folder Karantina secara non-destruktif.
@@ -58,11 +59,11 @@ Menggunakan antarmuka gelap native Windows 11 dengan mode *Standard User + UAC O
 
 ## Unduh & Instalasi
 
-| Platform | Berkas Rilis v1.0.0 | Ukuran | Keterangan |
+| Platform | Berkas Rilis v1.1.0 | Ukuran | Keterangan |
 | :--- | :--- | :---: | :--- |
-| **Linux (x86_64)** | [`KY-Mod-Catalog-1.0.0-linux-amd64.AppImage`](https://github.com/Milkyponi/KY-Mod-Catalog/releases/download/v1.0.0/KY-Mod-Catalog-1.0.0-linux-amd64.AppImage) | 80,6 MiB | Portabel; integrasi penuh dengan **Gear Lever** & auto-update in-place |
-| **Windows (x64)** | [`KY-Mod-Catalog-1.0.0-windows-x64-setup.exe`](https://github.com/Milkyponi/KY-Mod-Catalog/releases/download/v1.0.0/KY-Mod-Catalog-1.0.0-windows-x64-setup.exe) | 3,2 MiB | NSIS Installer (`currentUser` + UAC On-Demand), menggunakan WebView2 bawaan Windows |
-| **Checksums** | [`SHA256SUMS.txt`](https://github.com/Milkyponi/KY-Mod-Catalog/releases/download/v1.0.0/SHA256SUMS.txt) | 217 B | Verifikasi integritas SHA-256 |
+| **Linux (x86_64)** | [`KY-Mod-Catalog-1.1.0-linux-amd64.AppImage`](https://github.com/Milkyponi/KY-Mod-Catalog/releases/download/v1.1.0/KY-Mod-Catalog-1.1.0-linux-amd64.AppImage) | 80,6 MiB | Portabel; integrasi penuh dengan **Gear Lever** & auto-update in-place |
+| **Windows (x64)** | [`KY-Mod-Catalog-1.1.0-windows-x64-setup.exe`](https://github.com/Milkyponi/KY-Mod-Catalog/releases/download/v1.1.0/KY-Mod-Catalog-1.1.0-windows-x64-setup.exe) | 3,2 MiB | NSIS Installer (`currentUser` + UAC On-Demand), menggunakan WebView2 bawaan Windows |
+| **Checksums** | [`SHA256SUMS.txt`](https://github.com/Milkyponi/KY-Mod-Catalog/releases/download/v1.1.0/SHA256SUMS.txt) | 217 B | Verifikasi integritas SHA-256 |
 
 ---
 

@@ -189,6 +189,7 @@ export function renderCatalogView(container: HTMLElement): void {
     { id: "file_replace", label: "Ganti File" },
     { id: "user_appdata_drop", label: "AppData" },
     { id: "heaps_pak_patch", label: "PAK Patch" },
+    { id: "agar_wad_patch", label: "WAD Patch" },
   ];
 
   const countFor = (filter: CatalogFilter) =>

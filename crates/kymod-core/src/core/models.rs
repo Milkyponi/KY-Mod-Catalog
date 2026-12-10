@@ -111,6 +111,8 @@ pub struct ModSpec {
     #[serde(default)]
     pub patch_entries: Vec<String>,
     #[serde(default)]
+    pub target_wad: Option<String>,
+    #[serde(default)]
     pub variants: Vec<ModVariant>,
     #[serde(default)]
     pub known_vanilla_hashes: BTreeMap<String, Vec<String>>,
@@ -145,6 +147,37 @@ pub enum InstallStrategy {
     UserAppdataDrop,
     HeapsPakPatch,
     AgarWadPatch,
+}
+
+/// Resolves the relative target `.wad` path for an `AgarWadPatch` game.
+///
+/// Uses `game.mod_spec.target_wad` when present and non-empty; otherwise falls
+/// back to the first entry in `game.fingerprints.required_files` ending with
+/// `.wad` (ASCII case-insensitive).
+pub fn resolve_target_wad_rel(game: &CatalogGame) -> Option<String> {
+    if let Some(ref explicit) = game.mod_spec.target_wad {
+        let norm = explicit
+            .trim()
+            .replace('\\', "/")
+            .trim_start_matches('/')
+            .to_string();
+        if !norm.is_empty() {
+            return Some(norm);
+        }
+    }
+
+    game.fingerprints.required_files.iter().find_map(|req| {
+        let norm = req
+            .trim()
+            .replace('\\', "/")
+            .trim_start_matches('/')
+            .to_string();
+        if !norm.is_empty() && norm.to_ascii_lowercase().ends_with(".wad") {
+            Some(norm)
+        } else {
+            None
+        }
+    })
 }
 
 /// Optional selectable variant inside a mod archive (e.g., Keyboard vs Gamepad icons).
@@ -593,5 +626,60 @@ mod tests {
         assert_eq!(val["status"], "conflict_resolvable");
         assert_eq!(val["files"][0]["matchesVanilla"], true);
         assert_eq!(val["conflicts"][0]["matchedPath"], "mods/old.pak");
+    }
+
+    #[test]
+    fn resolve_target_wad_rel_prefers_explicit_and_falls_back_to_required_files() {
+        let mut game = CatalogGame {
+            id: "dr1".to_string(),
+            title: "DR1".to_string(),
+            developer: "Spike".to_string(),
+            cover_image: String::new(),
+            tags: Vec::new(),
+            store_ids: StoreIds::default(),
+            fingerprints: GameFingerprints {
+                required_files: vec!["DR1_us.exe".to_string(), "dr1_data_us.WAD".to_string()],
+                process_names: Vec::new(),
+            },
+            mod_spec: ModSpec {
+                version: "1.0.0".to_string(),
+                released_at: "2026-12-10".to_string(),
+                author: "Milky".to_string(),
+                coverage: ModCoverage {
+                    percent: 100,
+                    dialogue_lang: "ID".to_string(),
+                    ui_lang: "EN".to_string(),
+                    summary: "100%".to_string(),
+                },
+                strategy: InstallStrategy::AgarWadPatch,
+                download_url: String::new(),
+                archive_size_bytes: 0,
+                archive_sha256: String::new(),
+                strip_prefix: String::new(),
+                target_subdir: String::new(),
+                exclude_files: Vec::new(),
+                appdata_subdir: None,
+                patch_entries: Vec::new(),
+                target_wad: None,
+                variants: Vec::new(),
+                known_vanilla_hashes: BTreeMap::new(),
+                previous_mod_hashes: BTreeMap::new(),
+                conflict_rules: Vec::new(),
+                platform_hints: PlatformHints::default(),
+                steam_workshop_url: None,
+                changelog: Vec::new(),
+            },
+        };
+
+        assert_eq!(
+            resolve_target_wad_rel(&game).as_deref(),
+            Some("dr1_data_us.WAD")
+        );
+
+        game.mod_spec.target_wad = Some("data\\custom_us.wad".to_string());
+        assert_eq!(
+            resolve_target_wad_rel(&game).as_deref(),
+            Some("data/custom_us.wad")
+        );
     }
 }

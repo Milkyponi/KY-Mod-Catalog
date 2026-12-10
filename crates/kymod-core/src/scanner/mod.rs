@@ -480,6 +480,7 @@ mod tests {
                 exclude_files: vec![],
                 appdata_subdir: None,
                 patch_entries: vec![],
+                target_wad: None,
                 variants: vec![],
                 known_vanilla_hashes: BTreeMap::new(),
                 previous_mod_hashes: BTreeMap::new(),

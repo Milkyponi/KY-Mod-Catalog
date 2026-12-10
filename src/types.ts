@@ -89,6 +89,7 @@ export interface ModSpec {
   excludeFiles?: string[];
   appdataSubdir?: string | null;
   patchEntries?: string[];
+  targetWad?: string | null;
   variants: ModVariant[];
   knownVanillaHashes: Record<string, string[]>;
   previousModHashes: Record<string, string[]>;
@@ -327,7 +328,8 @@ export type CatalogFilter =
   | "mod_folder_drop"
   | "file_replace"
   | "user_appdata_drop"
-  | "heaps_pak_patch";
+  | "heaps_pak_patch"
+  | "agar_wad_patch";
 
 export type ToastKind = "success" | "warn" | "danger" | "info";
 

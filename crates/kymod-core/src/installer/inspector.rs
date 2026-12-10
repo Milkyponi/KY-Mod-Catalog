@@ -4,10 +4,11 @@
 use crate::core::error::{AppError, AppResult};
 use crate::core::hash::sha256_file;
 use crate::core::models::{
-    CatalogGame, ConflictMatch, ConflictSeverity, FileInspectionDetail, InstallReceipt,
-    InstallStrategy, InspectionReport, InspectionStatus,
+    resolve_target_wad_rel, CatalogGame, ConflictMatch, ConflictSeverity, FileInspectionDetail,
+    InstallReceipt, InstallStrategy, InspectionReport, InspectionStatus,
 };
 use crate::core::path_resolver::resolve_case_insensitive;
+use crate::installer::strategies::agar_wad::inspect_wad_integrity;
 use crate::installer::strategies::heaps_pak::inspect_pak_integrity;
 use std::collections::BTreeMap;
 use std::fs;
@@ -332,9 +333,47 @@ pub fn inspect_target(
                 });
             }
         }
-        InstallStrategy::AgarWadPatch => {
-            blocked_reason = Some("agar_wad_patch strategy is not yet supported".to_string());
-        }
+        InstallStrategy::AgarWadPatch => match resolve_target_wad_rel(game) {
+            None => {
+                blocked_reason = Some(
+                    "target WAD file not specified in catalog (targetWad or requiredFiles .wad)"
+                        .to_string(),
+                );
+            }
+            Some(wad_rel) => {
+                let wad_path = resolve_case_insensitive(game_root, &wad_rel)?;
+                match inspect_wad_integrity(&wad_path) {
+                    Ok(_) => {
+                        let is_installed = existing_receipt.is_some();
+                        files.push(FileInspectionDetail {
+                            relative_path: wad_rel,
+                            exists: true,
+                            current_sha256: None,
+                            matches_vanilla: !is_installed,
+                            matches_installed_mod: is_installed,
+                            matches_previous_mod: false,
+                            note: None,
+                        });
+                        if is_installed {
+                            existing_file_count = 1;
+                            existing_upgrade_matches = 1;
+                        }
+                    }
+                    Err(err) => {
+                        blocked_reason = Some(err.to_string());
+                        files.push(FileInspectionDetail {
+                            relative_path: wad_rel,
+                            exists: wad_path.is_file(),
+                            current_sha256: None,
+                            matches_vanilla: false,
+                            matches_installed_mod: false,
+                            matches_previous_mod: false,
+                            note: Some(err.to_string()),
+                        });
+                    }
+                }
+            }
+        },
     }
 
     let has_block_conflict = conflicts
@@ -435,6 +474,7 @@ mod tests {
                 exclude_files: Vec::new(),
                 appdata_subdir: None,
                 patch_entries: vec!["lang/main.en.mo".to_string()],
+                target_wad: None,
                 variants: Vec::new(),
                 known_vanilla_hashes: BTreeMap::from([(
                     "Content/Text/en/main.sjson".to_string(),
@@ -520,6 +560,25 @@ mod tests {
         let dc_game = sample_game(InstallStrategy::HeapsPakPatch);
         let r_bad = inspect_target(&dc_game, &dc_root, &[], None).expect("inspect bad pak");
         assert_eq!(r_bad.status, InspectionStatus::BlockedIncompatible);
+
+        // 6. Corrupt AGAR WAD -> BlockedIncompatible; valid AGAR WAD -> Safe / CleanUpgrade
+        let dr_root = tmp.path().join("dr1");
+        fs::create_dir_all(&dr_root).expect("mkdir dr1");
+        let mut dr_game = sample_game(InstallStrategy::AgarWadPatch);
+        dr_game.fingerprints.required_files = vec!["dr1_data_us.wad".to_string()];
+        fs::write(dr_root.join("dr1_data_us.wad"), b"CORRUPT_WAD").expect("write bad wad");
+        let r_bad_wad = inspect_target(&dr_game, &dr_root, &[], None).expect("inspect bad wad");
+        assert_eq!(r_bad_wad.status, InspectionStatus::BlockedIncompatible);
+
+        crate::installer::strategies::agar_wad::test_helpers::build_synthetic_wad(
+            &dr_root.join("dr1_data_us.wad"),
+            &[("Dr1/data/us/script/e00.lin", b"VANILLA")],
+        );
+        let r_good_wad = inspect_target(&dr_game, &dr_root, &[], None).expect("inspect good wad");
+        assert_eq!(r_good_wad.status, InspectionStatus::Safe);
+        let r_up_wad =
+            inspect_target(&dr_game, &dr_root, &[], Some(&receipt)).expect("inspect upgrade wad");
+        assert_eq!(r_up_wad.status, InspectionStatus::CleanUpgrade);
     }
 
     #[test]

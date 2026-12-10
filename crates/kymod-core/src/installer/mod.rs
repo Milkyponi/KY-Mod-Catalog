@@ -14,8 +14,8 @@ pub mod tx;
 use crate::core::config::{AppPaths, Platform};
 use crate::core::error::{AppError, AppResult};
 use crate::core::models::{
-    CatalogGame, ConflictSeverity, InstallReceipt, InstallStrategy, InspectionReport,
-    InspectionStatus, StoreKind,
+    resolve_target_wad_rel, CatalogGame, ConflictSeverity, InstallReceipt, InstallStrategy,
+    InspectionReport, InspectionStatus, StoreKind,
 };
 use crate::core::path_resolver::{resolve_case_insensitive, resolve_safe_path};
 use crate::installer::archive::{extract_archive_safely, ExtractSpec};
@@ -26,6 +26,7 @@ use crate::installer::inspector::inspect_target;
 use crate::installer::preflight::{
     run_preflight, DiskSpaceChecker, PreflightRequest, ProcessChecker,
 };
+use crate::installer::strategies::agar_wad::{patch_agar_wad, restore_agar_wad};
 use crate::installer::strategies::file_replace::{apply_file_replace, restore_file_replace};
 use crate::installer::strategies::heaps_pak::{
     patch_heaps_pak, restore_heaps_pak, HEAPS_PAK_BACKUP_FILENAME,
@@ -197,14 +198,20 @@ pub fn install_mod_from_archive(
     ctx: &InstallContext<'_>,
     opts: &InstallOptions,
 ) -> AppResult<InstallOutcome> {
-    if game.mod_spec.strategy == InstallStrategy::AgarWadPatch {
-        return Err(AppError::UnsupportedStrategy {
-            strategy: "agar_wad_patch".to_string(),
-        });
-    }
-
     let backup_dir = ctx.paths.backups_dir().join(&game.id);
-    let required_bytes = game.mod_spec.archive_size_bytes.saturating_mul(2);
+    let required_bytes = if game.mod_spec.strategy == InstallStrategy::AgarWadPatch {
+        const HEADROOM_50_MIB: u64 = 50 * 1024 * 1024;
+        let wad_size = resolve_target_wad_rel(game)
+            .and_then(|rel| resolve_case_insensitive(&opts.game_root, &rel).ok())
+            .and_then(|p| fs::metadata(p).ok())
+            .map(|m| m.len())
+            .unwrap_or(0);
+        wad_size
+            .saturating_add(game.mod_spec.archive_size_bytes.saturating_mul(2))
+            .saturating_add(HEADROOM_50_MIB)
+    } else {
+        game.mod_spec.archive_size_bytes.saturating_mul(2)
+    };
 
     // 1. Preflight safety checks
     let preflight_req = PreflightRequest {
@@ -312,9 +319,47 @@ pub fn install_mod_from_archive(
             (opts.game_root.clone(), recs)
         }
         InstallStrategy::AgarWadPatch => {
-            return Err(AppError::UnsupportedStrategy {
-                strategy: "agar_wad_patch".to_string(),
-            });
+            let wad_rel = resolve_target_wad_rel(game).ok_or_else(|| AppError::Validation {
+                field: "targetWad".to_string(),
+                reason: format!("no target .wad configured for game '{}'", game.id),
+            })?;
+            let wad_path = resolve_case_insensitive(&opts.game_root, &wad_rel)?;
+
+            // Verify exact disk space against live WAD size + actual staged size + 50 MiB.
+            const HEADROOM_50_MIB: u64 = 50 * 1024 * 1024;
+            let wad_size = fs::metadata(&wad_path)
+                .map_err(|err| AppError::io(format!("stat WAD {}", wad_path.display()), err))?
+                .len();
+            let mut staged_size = 0u64;
+            for rel in &staged_files {
+                let rel_str = rel.to_string_lossy().replace('\\', "/");
+                let staged_file = resolve_safe_path(staging.path(), &rel_str)?;
+                if let Ok(meta) = fs::metadata(&staged_file) {
+                    staged_size = staged_size.saturating_add(meta.len());
+                }
+            }
+            let exact_required = wad_size
+                .saturating_add(staged_size)
+                .saturating_add(HEADROOM_50_MIB);
+            if let Some(avail) = ctx.disk_checker.available_bytes(&opts.game_root) {
+                if avail < exact_required {
+                    return Err(AppError::InsufficientDiskSpace {
+                        path: opts.game_root.display().to_string(),
+                        required_bytes: exact_required,
+                        available_bytes: avail,
+                    });
+                }
+            }
+
+            let recs = patch_agar_wad(
+                &game.id,
+                &wad_rel,
+                &wad_path,
+                staging.path(),
+                &staged_files,
+                &backup_dir,
+            )?;
+            (opts.game_root.clone(), recs)
         }
     };
 
@@ -422,9 +467,14 @@ pub fn restore_mod(
             restore_heaps_pak(&pak_path, &backup_meta_path, opts.force_restore)?;
         }
         InstallStrategy::AgarWadPatch => {
-            return Err(AppError::UnsupportedStrategy {
-                strategy: "agar_wad_patch".to_string(),
-            });
+            let wad_rel = resolve_target_wad_rel(game)
+                .or_else(|| receipt.files.first().map(|f| f.relative_path.clone()))
+                .ok_or_else(|| AppError::Validation {
+                    field: "targetWad".to_string(),
+                    reason: format!("no target .wad configured for game '{}'", game.id),
+                })?;
+            let wad_path = resolve_case_insensitive(&opts.game_root, &wad_rel)?;
+            restore_agar_wad(&wad_path, &backup_root, opts.force_restore)?;
         }
     }
 
@@ -606,6 +656,7 @@ mod tests {
                 exclude_files: vec!["PANDUAN.txt".to_string()],
                 appdata_subdir: None,
                 patch_entries: Vec::new(),
+                target_wad: None,
                 variants: Vec::new(),
                 known_vanilla_hashes: BTreeMap::from([(
                     "content/content0/en.w3strings".to_string(),
@@ -819,6 +870,7 @@ mod tests {
                     "lang/main.en.mo".to_string(),
                     "lang/main.en-US.mo".to_string(),
                 ],
+                target_wad: None,
                 variants: Vec::new(),
                 known_vanilla_hashes: BTreeMap::new(),
                 previous_mod_hashes: BTreeMap::new(),
@@ -872,5 +924,162 @@ mod tests {
             orig_sha,
             "Dead Cells res.pak must restore bit-for-bit identically"
         );
+    }
+
+    #[test]
+    fn end_to_end_agar_wad_inspect_install_upgrade_and_restore() {
+        use crate::core::hash::sha256_file;
+        use crate::installer::strategies::agar_wad::test_helpers::{
+            build_synthetic_wad, read_wad_entry_bytes,
+        };
+
+        let tmp = tempdir().expect("tempdir");
+        let paths = AppPaths {
+            config_dir: tmp.path().join("config"),
+            data_dir: tmp.path().join("data"),
+            cache_dir: tmp.path().join("cache"),
+        };
+        paths.ensure_dirs().expect("ensure dirs");
+
+        let game_root = tmp.path().join("DanganronpaTHH");
+        fs::create_dir_all(&game_root).expect("mkdir dr1");
+        let wad_path = game_root.join("dr1_data_us.wad");
+        build_synthetic_wad(
+            &wad_path,
+            &[
+                ("Dr1/data/us/script/e00.lin", b"VANILLA_DR1_E00"),
+                ("Dr1/data/us/movie/opening.usm", b"UNTOUCHED_OPENING_MOVIE"),
+            ],
+        );
+        let orig_wad_sha = sha256_file(&wad_path).expect("orig wad sha");
+
+        let zip_path = tmp.path().join("dr1_indo_v1.zip");
+        make_zip(
+            &zip_path,
+            &[
+                (
+                    "dr1_patch_workspace/Dr1/data/us/script/e00.lin",
+                    b"INDO_DR1_E00_V1_TRANSLATED",
+                ),
+                (
+                    "dr1_patch_workspace/Dr1/data/us/extra_indo.dat",
+                    b"INDO_EXTRA_TABLE",
+                ),
+            ],
+        );
+
+        let game = CatalogGame {
+            id: "danganronpa-thh".to_string(),
+            title: "Danganronpa: Trigger Happy Havoc".to_string(),
+            developer: "Spike Chunsoft".to_string(),
+            cover_image: "https://example.com/dr1.webp".to_string(),
+            tags: Vec::new(),
+            store_ids: StoreIds {
+                steam: Some("413410".to_string()),
+                ..StoreIds::default()
+            },
+            fingerprints: GameFingerprints {
+                required_files: vec!["dr1_data_us.wad".to_string()],
+                process_names: vec!["DR1_us.exe".to_string()],
+            },
+            mod_spec: ModSpec {
+                version: "1.0.0".to_string(),
+                released_at: "2026-12-10".to_string(),
+                author: "Milky Brain".to_string(),
+                coverage: ModCoverage {
+                    percent: 100,
+                    dialogue_lang: "Bahasa Indonesia".to_string(),
+                    ui_lang: "English".to_string(),
+                    summary: "100%".to_string(),
+                },
+                strategy: InstallStrategy::AgarWadPatch,
+                download_url: "https://github.com/Milkyponi/DR1/releases/download/v1/dr1.zip"
+                    .to_string(),
+                archive_size_bytes: 1024,
+                archive_sha256: "0".repeat(64),
+                strip_prefix: "dr1_patch_workspace/".to_string(),
+                target_subdir: String::new(),
+                exclude_files: Vec::new(),
+                appdata_subdir: None,
+                patch_entries: Vec::new(),
+                target_wad: None, // Resolved declaratively from required_files!
+                variants: Vec::new(),
+                known_vanilla_hashes: BTreeMap::new(),
+                previous_mod_hashes: BTreeMap::new(),
+                conflict_rules: Vec::new(),
+                platform_hints: PlatformHints::default(),
+                steam_workshop_url: None,
+                changelog: Vec::new(),
+            },
+        };
+
+        let ctx = InstallContext {
+            paths: &paths,
+            platform: Platform::Linux,
+            proton_prefix: None,
+            windows_appdata_env: None,
+            process_checker: &AlwaysClearProcess,
+            disk_checker: &PlentyDisk,
+        };
+
+        // 1. Inspect before install -> Safe
+        let pre_report =
+            inspect_mod_archive(&game, &zip_path, &ctx, &game_root, None).expect("inspect dr1");
+        assert_eq!(pre_report.status, InspectionStatus::Safe);
+        assert_eq!(pre_report.files.len(), 1);
+        assert_eq!(pre_report.files[0].relative_path, "dr1_data_us.wad");
+
+        // 2. Install from archive
+        let outcome = install_mod_from_archive(
+            &game,
+            &zip_path,
+            &ctx,
+            &InstallOptions {
+                game_root: game_root.clone(),
+                store: StoreKind::Steam,
+                store_build_id: Some("77701".to_string()),
+                variant_id: None,
+                decision: InstallDecision::AllowSafeOnly,
+                timestamp: "2026-12-10T12:00:00Z".to_string(),
+            },
+        )
+        .expect("install dr1");
+        assert_eq!(outcome.inspection.status, InspectionStatus::Safe);
+        assert_eq!(outcome.receipt.files.len(), 1);
+        assert_eq!(
+            read_wad_entry_bytes(&wad_path, "Dr1/data/us/script/e00.lin").as_deref(),
+            Some(&b"INDO_DR1_E00_V1_TRANSLATED"[..])
+        );
+        assert_eq!(
+            read_wad_entry_bytes(&wad_path, "Dr1/data/us/extra_indo.dat").as_deref(),
+            Some(&b"INDO_EXTRA_TABLE"[..])
+        );
+
+        // 3. Re-inspect after install -> CleanUpgrade
+        let post_report =
+            inspect_mod_archive(&game, &zip_path, &ctx, &game_root, None).expect("inspect upgrade");
+        assert_eq!(post_report.status, InspectionStatus::CleanUpgrade);
+
+        // 4. Restore back to vanilla -> exact original WAD bytes & receipt deleted
+        restore_mod(
+            &game,
+            &ctx,
+            &RestoreOptions {
+                game_root: game_root.clone(),
+                current_store_build_id: Some("77701".to_string()),
+                force_restore: false,
+                clear_receipt_only: false,
+            },
+        )
+        .expect("restore dr1");
+
+        assert_eq!(
+            sha256_file(&wad_path).expect("restored wad sha"),
+            orig_wad_sha,
+            "DR1 WAD must restore cleanly to original vanilla bytes"
+        );
+        assert!(load_receipt(&paths, "danganronpa-thh")
+            .expect("load receipt")
+            .is_none());
     }
 }
