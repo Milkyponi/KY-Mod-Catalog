@@ -130,6 +130,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "${GITHUB_REF_NAME}" all-artifacts/* \
+            --repo "${GITHUB_REPOSITORY}" \
             --title "KY-Mod Catalog ${GITHUB_REF_NAME}" \
-            --notes "Official Indonesian game localization catalog & safe installer for Linux (.AppImage) and Windows (NSIS installer)." \
+            --notes "Official Indonesian game localization catalog and safe installer for Linux (.AppImage) and Windows (NSIS installer)." \
             --draft
