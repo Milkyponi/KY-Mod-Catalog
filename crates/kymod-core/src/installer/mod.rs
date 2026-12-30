@@ -34,6 +34,7 @@ use crate::installer::strategies::heaps_pak::{
 use crate::installer::strategies::mod_folder_drop::{
     apply_mod_folder_drop, restore_mod_folder_drop,
 };
+use crate::installer::strategies::rgg_parc::{patch_rgg_parc, restore_rgg_parc};
 use crate::installer::strategies::user_appdata_drop::{
     apply_user_appdata_drop, resolve_appdata_target, restore_user_appdata_drop,
 };
@@ -209,6 +210,14 @@ pub fn install_mod_from_archive(
         wad_size
             .saturating_add(game.mod_spec.archive_size_bytes.saturating_mul(2))
             .saturating_add(HEADROOM_50_MIB)
+    } else if game.mod_spec.strategy == InstallStrategy::RggParcPatch {
+        // Streaming repack creates one temporary .par at a time (largest ~450 MiB for hact.par)
+        // plus compact deflated vanilla delta backup.
+        const PARC_HEADROOM_512_MIB: u64 = 512 * 1024 * 1024;
+        game.mod_spec
+            .archive_size_bytes
+            .saturating_mul(4)
+            .saturating_add(PARC_HEADROOM_512_MIB)
     } else {
         game.mod_spec.archive_size_bytes.saturating_mul(2)
     };
@@ -361,6 +370,16 @@ pub fn install_mod_from_archive(
             )?;
             (opts.game_root.clone(), recs)
         }
+        InstallStrategy::RggParcPatch => {
+            let recs = patch_rgg_parc(
+                &game.id,
+                &opts.game_root,
+                staging.path(),
+                &staged_files,
+                &backup_dir,
+            )?;
+            (opts.game_root.clone(), recs)
+        }
     };
 
     let backup_is_vanilla = existing_receipt
@@ -475,6 +494,9 @@ pub fn restore_mod(
                 })?;
             let wad_path = resolve_case_insensitive(&opts.game_root, &wad_rel)?;
             restore_agar_wad(&wad_path, &backup_root, opts.force_restore)?;
+        }
+        InstallStrategy::RggParcPatch => {
+            restore_rgg_parc(&opts.game_root, &backup_root, opts.force_restore)?;
         }
     }
 

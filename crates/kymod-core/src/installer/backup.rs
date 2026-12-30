@@ -215,7 +215,9 @@ pub fn check_restore_guard(
                 }
             }
         }
-        InstallStrategy::HeapsPakPatch | InstallStrategy::AgarWadPatch => {
+        InstallStrategy::HeapsPakPatch
+        | InstallStrategy::AgarWadPatch
+        | InstallStrategy::RggParcPatch => {
             // Binary container patchers additionally verify container integrity
             // and patched entry checksums in their strategy restore routines.
         }

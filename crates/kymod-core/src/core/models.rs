@@ -147,6 +147,7 @@ pub enum InstallStrategy {
     UserAppdataDrop,
     HeapsPakPatch,
     AgarWadPatch,
+    RggParcPatch,
 }
 
 /// Resolves the relative target `.wad` path for an `AgarWadPatch` game.
@@ -595,6 +596,7 @@ mod tests {
             (InstallStrategy::UserAppdataDrop, "\"user_appdata_drop\""),
             (InstallStrategy::HeapsPakPatch, "\"heaps_pak_patch\""),
             (InstallStrategy::AgarWadPatch, "\"agar_wad_patch\""),
+            (InstallStrategy::RggParcPatch, "\"rgg_parc_patch\""),
         ];
         for (variant, expected) in strategies {
             assert_eq!(serde_json::to_string(&variant).expect("ser"), expected);

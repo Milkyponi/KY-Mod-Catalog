@@ -5,7 +5,8 @@ export type InstallStrategy =
   | "file_replace"
   | "user_appdata_drop"
   | "heaps_pak_patch"
-  | "agar_wad_patch";
+  | "agar_wad_patch"
+  | "rgg_parc_patch";
 
 export type StoreKind =
   | "steam"
@@ -329,7 +330,8 @@ export type CatalogFilter =
   | "file_replace"
   | "user_appdata_drop"
   | "heaps_pak_patch"
-  | "agar_wad_patch";
+  | "agar_wad_patch"
+  | "rgg_parc_patch";
 
 export type ToastKind = "success" | "warn" | "danger" | "info";
 

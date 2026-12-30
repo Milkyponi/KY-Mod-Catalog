@@ -10,6 +10,7 @@ use crate::core::models::{
 use crate::core::path_resolver::resolve_case_insensitive;
 use crate::installer::strategies::agar_wad::inspect_wad_integrity;
 use crate::installer::strategies::heaps_pak::inspect_pak_integrity;
+use crate::installer::strategies::rgg_parc::inspect_parc_integrity;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -374,6 +375,56 @@ pub fn inspect_target(
                 }
             }
         },
+        InstallStrategy::RggParcPatch => {
+            let par_rels: Vec<String> = game
+                .fingerprints
+                .required_files
+                .iter()
+                .filter(|f| f.to_ascii_lowercase().ends_with(".par"))
+                .cloned()
+                .collect();
+            if par_rels.is_empty() {
+                blocked_reason = Some(
+                    "no target .par archive specified in fingerprints.requiredFiles".to_string(),
+                );
+            } else {
+                let is_installed = existing_receipt.is_some();
+                for par_rel in par_rels {
+                    let par_path = resolve_case_insensitive(game_root, &par_rel)?;
+                    match inspect_parc_integrity(&par_path) {
+                        Ok(_) => {
+                            files.push(FileInspectionDetail {
+                                relative_path: par_rel,
+                                exists: true,
+                                current_sha256: None,
+                                matches_vanilla: !is_installed,
+                                matches_installed_mod: is_installed,
+                                matches_previous_mod: false,
+                                note: None,
+                            });
+                            if is_installed {
+                                existing_file_count += 1;
+                                existing_upgrade_matches += 1;
+                            }
+                        }
+                        Err(err) => {
+                            if blocked_reason.is_none() {
+                                blocked_reason = Some(err.to_string());
+                            }
+                            files.push(FileInspectionDetail {
+                                relative_path: par_rel,
+                                exists: par_path.is_file(),
+                                current_sha256: None,
+                                matches_vanilla: false,
+                                matches_installed_mod: false,
+                                matches_previous_mod: false,
+                                note: Some(err.to_string()),
+                            });
+                        }
+                    }
+                }
+            }
+        }
     }
 
     let has_block_conflict = conflicts

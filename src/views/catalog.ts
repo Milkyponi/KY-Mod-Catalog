@@ -190,6 +190,7 @@ export function renderCatalogView(container: HTMLElement): void {
     { id: "user_appdata_drop", label: "AppData" },
     { id: "heaps_pak_patch", label: "PAK Patch" },
     { id: "agar_wad_patch", label: "WAD Patch" },
+    { id: "rgg_parc_patch", label: "PARC Patch" },
   ];
 
   const countFor = (filter: CatalogFilter) =>

@@ -57,6 +57,8 @@ export function strategyLabel(strategy: InstallStrategy): string {
       return "PAK Patch";
     case "agar_wad_patch":
       return "WAD Patch";
+    case "rgg_parc_patch":
+      return "PARC Patch";
   }
 }
 
@@ -72,6 +74,8 @@ export function strategyBackupNote(strategy: InstallStrategy): string {
       return "Hanya backup entry .mo asli (~400 KB), restore bit-exact";
     case "agar_wad_patch":
       return "Backup selektif entry arsip WAD";
+    case "rgg_parc_patch":
+      return "Backup selektif entry arsip PARC (kompak, tanpa duplikasi GB)";
   }
 }
 

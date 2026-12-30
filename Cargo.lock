@@ -1983,7 +1983,7 @@ dependencies = [
 
 [[package]]
 name = "ky-catalog-cli"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "kymod-core",
  "serde",
@@ -1996,7 +1996,7 @@ dependencies = [
 
 [[package]]
 name = "ky-mod-catalog"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "kymod-core",
  "serde",
@@ -2012,7 +2012,7 @@ dependencies = [
 
 [[package]]
 name = "kymod-core"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "serde",
  "serde_json",
