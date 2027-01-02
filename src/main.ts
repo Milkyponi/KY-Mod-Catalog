@@ -8,6 +8,7 @@ import logoSvgUrl from "./assets/logo.svg?no-inline";
 import { renderModal } from "./components/modals";
 import { renderToasts } from "./components/toast";
 import {
+  acknowledgeChanges,
   bootstrap,
   closeModal,
   refreshCatalog,
@@ -50,8 +51,9 @@ function renderSidebar(): void {
 
   const detectedCount = state.libraryGames.length;
   const catalogCount = state.catalog?.games.length ?? 0;
-  const catalogVersion = state.catalog?.catalogVersion ?? "1.0.0";
-  const sourceMeta = catalogSourceLabel(state.catalogSource);
+  const catalogVersion = state.catalog?.catalogVersion;
+  const sourceMeta = state.catalog ? catalogSourceLabel(state.catalogSource)
+    : { label: state.loadingCatalog ? "Memuat…" : "Belum tersedia", dotClass: "state-dot--offline" };
   const activeStoresLabel =
     state.scannedStores.length > 0
       ? state.scannedStores.map((s) => storeLabel(s)).join(", ")
@@ -63,7 +65,7 @@ function renderSidebar(): void {
     icon: string;
     count: number | null;
   }> = [
-    { id: "library", label: "Games Library", icon: icons.library, count: detectedCount },
+    { id: "library", label: "Game Saya", icon: icons.library, count: detectedCount },
     { id: "catalog", label: "Katalog", icon: icons.catalog, count: catalogCount },
     { id: "settings", label: "Pengaturan", icon: icons.settings, count: null },
   ];
@@ -131,7 +133,7 @@ function renderSidebar(): void {
     <div class="sidebar-footer">
       <div class="sidebar-catalog-status">
         <div class="sidebar-status-meta">
-          <div class="sidebar-status-ver">Katalog v${escapeHtml(catalogVersion)}</div>
+          <div class="sidebar-status-ver">Katalog${catalogVersion ? " v" + escapeHtml(catalogVersion) : ""}</div>
           <div class="sidebar-status-source">
             <span class="state-dot ${sourceMeta.dotClass}" aria-hidden="true"></span>
             <span>${escapeHtml(sourceMeta.label)}</span>
@@ -158,12 +160,12 @@ function renderSidebar(): void {
         type="button"
         class="btn btn--secondary btn--sm btn--full"
         data-sidebar-rescan="true"
-        aria-label="Scan Ulang Library"
-        title="Scan Ulang Library"
+        aria-label="Pindai Ulang"
+        title="Pindai Ulang"
         ${state.loadingLibrary ? "disabled" : ""}
       >
         ${icons.refresh}
-        <span class="sidebar-scan-label">Scan Ulang Library</span>
+        <span class="sidebar-scan-label">Pindai Ulang</span>
       </button>
     </div>
   `;
@@ -185,6 +187,36 @@ function renderSidebar(): void {
 
   sidebarEl.querySelector<HTMLButtonElement>("[data-sidebar-rescan]")?.addEventListener("click", () => {
     void refreshLibrary(false);
+  });
+}
+
+function renderCatalogNotices(): void {
+  if (state.activeTab === "settings") return;
+  const header = workspaceEl.querySelector(".page-header");
+  if (!header) return;
+  if (state.catalogWarning && (state.catalog || state.activeTab !== "catalog")) {
+    header.insertAdjacentHTML("afterend", `<div class="inset-box inset-box--warn" role="status">
+      <span>${escapeHtml(state.catalogWarning)}</span>
+      <button type="button" class="btn btn--secondary btn--sm" data-retry-catalog
+        ${state.loadingCatalog ? "disabled" : ""}>Segarkan Katalog</button>
+    </div>`);
+    workspaceEl.querySelector("[data-retry-catalog]")?.addEventListener("click", () => void refreshCatalog(true));
+  }
+  if (!state.catalogChanges.length) return;
+  header.insertAdjacentHTML("afterend", `<details class="changelog-toggle catalog-news" id="catalog-news">
+    <summary id="news-summary">Perubahan katalog (${state.catalogChanges.length})<span class="section-meta">Lihat rincian</span></summary>
+    <ul class="changelog-list">
+      ${state.catalogChanges.map(({ game, labels }) => `<li>
+        <strong>${escapeHtml(game.title)} v${escapeHtml(game.mod.version)}</strong> · ${labels.join(" · ")}
+        ${game.mod.changelog.map(line => `<div>${escapeHtml(line)}</div>`).join("")}
+        ${labels.includes("Kompatibilitas berubah") ? game.mod.platformHints.all.map(line => `<div>${escapeHtml(line)}</div>`).join("") : ""}
+      </li>`).join("")}
+    </ul>
+    <button type="button" class="btn btn--secondary btn--sm" id="read-changes">Tandai sudah dibaca</button>
+  </details>`);
+  document.getElementById("read-changes")?.addEventListener("click", () => {
+    acknowledgeChanges();
+    workspaceEl.focus({ preventScroll: true });
   });
 }
 
@@ -210,6 +242,7 @@ function renderWorkspace(): void {
       renderSettingsView(workspaceEl);
       break;
   }
+  renderCatalogNotices();
 
   if (activeId) {
     const restored = document.getElementById(activeId);
@@ -223,15 +256,50 @@ function renderWorkspace(): void {
 }
 
 let lastModalRef = state.modal;
+let lastTab = state.activeTab;
+
+function controlKey(element: Element | null): string | null {
+  if (!element || !shellEl.contains(element)) return null;
+  if (element.id) return "#" + CSS.escape(element.id);
+  if (element.matches(".game-guide summary")) {
+    const card = element.closest<HTMLElement>("[data-lib-id]");
+    if (card) return `[data-lib-id="${CSS.escape(card.dataset.libId!)}"] .game-guide summary`;
+  }
+  const attr = element.getAttributeNames().find(name => name.startsWith("data-"));
+  if (!attr) return null;
+  return `[${attr}="${CSS.escape(element.getAttribute(attr) ?? "")}"]`;
+}
+
+let returnFocus: string | null = null;
 
 function renderAll(): void {
+  const focused = controlKey(document.activeElement);
+  const changedTab = lastTab !== state.activeTab;
+  lastTab = state.activeTab;
+  const newsOpen = document.querySelector<HTMLDetailsElement>("#catalog-news")?.open;
+  const openGuides = new Set(Array.from(workspaceEl.querySelectorAll(".game-guide[open]"),
+    guide => guide.closest<HTMLElement>("[data-lib-id]")?.dataset.libId));
+  if (!lastModalRef && state.modal) returnFocus = focused;
+  const closing = lastModalRef && !state.modal;
   renderSidebar();
   renderWorkspace();
+  for (const guide of workspaceEl.querySelectorAll<HTMLDetailsElement>(".game-guide")) {
+    guide.open = openGuides.has(guide.closest<HTMLElement>("[data-lib-id]")?.dataset.libId);
+  }
+  if (changedTab) workspaceEl.scrollTop = 0;
+  const news = document.querySelector<HTMLDetailsElement>("#catalog-news");
+  if (news && newsOpen && !changedTab) news.open = true;
+  shellEl.inert = Boolean(state.modal);
   if (state.modal !== lastModalRef) {
     lastModalRef = state.modal;
     renderModal(modalEl);
   }
   renderToasts(toastEl);
+  const target = closing ? returnFocus : focused;
+  if (!state.modal && target && document.activeElement === document.body) {
+    shellEl.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
+  }
+  if (closing) returnFocus = null;
 }
 
 subscribe(renderAll);
