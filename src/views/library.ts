@@ -7,7 +7,6 @@ import {
   openRequestModal,
   openRestoreModal,
   promptAddManualFolder,
-  pushToast,
   refreshLibrary,
   removeManualGameFolder,
   setLibraryFilter,
@@ -16,15 +15,14 @@ import {
 } from "../state/store";
 import type { DetectedGameView, LibraryFilter } from "../types";
 import {
-  copyToClipboard,
   escapeHtml,
-  extractCopyableCommand,
   formatBytes,
   gameMonogram,
   storeLabel,
   strategyLabel,
 } from "../utils/format";
 import { icons } from "../utils/icons";
+import { bindHintCopy, coverageLabel, renderHints } from "../components/guide";
 
 function matchesFilter(game: DetectedGameView, filter: LibraryFilter): boolean {
   switch (filter) {
@@ -46,28 +44,17 @@ function renderGameCard(game: DetectedGameView, index: number): string {
   const isManual = game.store === "manual";
   const coverUrl = cg?.coverImage?.trim() ?? "";
 
-  const currentOs = state.settings?.os === "windows" ? "windows" : "linux";
-  const hints = cg
-    ? [
-        ...(currentOs === "windows"
-          ? cg.mod.platformHints.windows
-          : cg.mod.platformHints.linux),
-      ]
-    : [];
-  const firstCmdHint = hints.find((h) => extractCopyableCommand(h) !== null) ?? null;
-  const copyableCmd = firstCmdHint ? extractCopyableCommand(firstCmdHint) : null;
-
   let statusBadge = "";
   if (isInstalled && game.receipt) {
     if (game.updateAvailable && cg) {
-      statusBadge = `<span class="badge badge--accent">Update v${escapeHtml(cg.mod.version)} tersedia</span>`;
+      statusBadge = `<span class="badge badge--accent">Pembaruan v${escapeHtml(cg.mod.version)} tersedia</span>`;
     } else {
       statusBadge = `<span class="badge badge--success">Terpasang v${escapeHtml(game.receipt.modVersion)}</span>`;
     }
   } else if (cg) {
     statusBadge = `<span class="badge badge--neutral">${escapeHtml(strategyLabel(cg.mod.strategy))}</span>`;
   } else if (isRequested) {
-    statusBadge = `<span class="badge badge--accent">Sudah di-Request</span>`;
+    statusBadge = `<span class="badge badge--accent">Sudah diajukan</span>`;
   }
 
   let actionsHtml = "";
@@ -75,7 +62,7 @@ function renderGameCard(game: DetectedGameView, index: number): string {
     actionsHtml = `
       <button type="button" class="btn btn--primary btn--sm" data-lib-install="${escapeHtml(game.id)}">
         ${icons.download}
-        Instal Mod
+        Pasang Terjemahan
       </button>
       ${
         cg.mod.steamWorkshopUrl
@@ -89,31 +76,33 @@ function renderGameCard(game: DetectedGameView, index: number): string {
     actionsHtml = `
       <button type="button" class="btn btn--primary btn--sm" data-lib-install="${escapeHtml(game.id)}">
         ${icons.download}
-        Perbarui Mod
+        Perbarui Terjemahan
       </button>
       <button type="button" class="btn btn--secondary btn--sm" data-lib-restore="${escapeHtml(game.id)}">
         ${icons.restore}
-        Restore Vanilla
+        Pulihkan File Asli
       </button>`;
   } else if (cg && isInstalled) {
     actionsHtml = `
       <button type="button" class="btn btn--secondary btn--sm" data-lib-restore="${escapeHtml(game.id)}">
         ${icons.restore}
-        Restore Vanilla
+        Pulihkan File Asli
       </button>
       <button type="button" class="btn btn--ghost btn--sm" data-lib-install="${escapeHtml(game.id)}">
-        Instal Ulang
+        Pasang Ulang
       </button>`;
-  } else {
+  } else if (isInstalled) {
+    actionsHtml = '<p class="game-card__summary">Pemulihan memerlukan data game dari katalog.</p>';
+  } else if (state.catalog) {
     actionsHtml = `
       <button type="button" class="btn btn--secondary btn--sm" data-lib-request="${escapeHtml(game.id)}">
         ${icons.request}
-        ${isRequested ? "Ajukan Lagi" : "Request Lokalisasi"}
+        ${isRequested ? "Ajukan Lagi" : "Ajukan Terjemahan"}
       </button>`;
   }
 
   return `
-    <article class="game-card">
+    <article class="game-card" tabindex="-1" data-lib-id="${escapeHtml(game.id)}" data-lib-game="${escapeHtml(cg?.id ?? game.receipt?.gameId ?? "")}">
       <div class="game-card__cover-wrap">
         ${
           coverUrl
@@ -171,29 +160,22 @@ function renderGameCard(game: DetectedGameView, index: number): string {
           cg
             ? `<p class="game-card__summary">${escapeHtml(cg.mod.coverage.summary)}</p>
                <div class="game-card__meta-strip">
-                 <span>v${escapeHtml(cg.mod.version)}</span>
-                 <span>·</span>
-                 <span>Cakupan ${cg.mod.coverage.percent}%</span>
+                 <span>${escapeHtml(coverageLabel(cg.mod.coverage))}</span>
+                 <span>Katalog v${escapeHtml(cg.mod.version)}</span>
                  <span>·</span>
                  <span>${escapeHtml(formatBytes(cg.mod.archiveSizeBytes))}</span>
                </div>`
             : `<p class="game-card__summary game-card__summary--muted">
-                 Belum tersedia di katalog resmi Milkyponi. Anda dapat mengajukan permintaan lokalisasi dalam 1 klik.
+                 ${state.catalog ? "Game ini belum tercantum di katalog." : "Ketersediaan mod belum dapat diperiksa."}
                </p>`
         }
 
         ${
-          isInstalled && firstCmdHint && copyableCmd
-            ? `<div class="game-card__hint-strip">
-                 <span class="game-card__hint-code" title="${escapeHtml(firstCmdHint)}">${escapeHtml(copyableCmd)}</span>
-                 <button
-                   type="button"
-                   class="btn btn--secondary btn--sm"
-                   data-lib-copy="${escapeHtml(copyableCmd)}"
-                 >
-                   Salin
-                 </button>
-               </div>`
+          isInstalled && cg
+            ? `<details class="game-guide">
+                 <summary>Panduan Bermain</summary>
+                 ${renderHints(cg, state.settings?.os)}
+               </details>`
             : ""
         }
 
@@ -236,14 +218,14 @@ export function renderLibraryView(container: HTMLElement): void {
   });
 
   const subtitle = state.loadingLibrary
-    ? "Memindai Steam, Heroic, GOG, Faugus Launcher, dan folder manual..."
-    : `${totalCount} game terdeteksi · ${catalogMatchedCount} tersedia mod resmi · ${installedCount} terpasang`;
+    ? "Memindai folder game..."
+    : `${totalCount} game terdeteksi${state.catalog ? ` · ${catalogMatchedCount} ada di katalog` : ""} · ${installedCount} mod terpasang`;
 
   const pills: Array<{ id: LibraryFilter; label: string; count: number }> = [
     { id: "all", label: "Semua", count: totalCount },
-    { id: "available", label: "Tersedia Mod", count: availableCount },
+    { id: "available", label: "Belum Dipasang", count: availableCount },
     { id: "installed", label: "Terpasang", count: installedCount },
-    { id: "unlisted", label: "Belum Ada Mod", count: unlistedCount },
+    { id: "unlisted", label: "Di Luar Katalog", count: unlistedCount },
   ];
 
   let contentHtml = "";
@@ -267,7 +249,7 @@ export function renderLibraryView(container: HTMLElement): void {
           </button>
           <button type="button" class="btn btn--secondary" data-action="rescan">
             ${icons.refresh}
-            Scan Ulang
+            Pindai Ulang
           </button>
         </div>
       </section>`;
@@ -276,11 +258,11 @@ export function renderLibraryView(container: HTMLElement): void {
       <section class="state-panel">
         <h2 class="state-panel__title">Tidak Ada Game yang Cocok dengan Filter</h2>
         <p class="state-panel__body">
-          Pencarian "${escapeHtml(state.librarySearch || "—")}" pada kategori terpilih tidak mengembalikan hasil dari ${totalCount} game terdeteksi.
+          Coba kata kunci lain atau hapus filter.
         </p>
         <div class="state-panel__actions">
           <button type="button" class="btn btn--primary" data-action="reset-library-filters">
-            Reset Filter
+            Hapus Filter
           </button>
         </div>
       </section>`;
@@ -295,7 +277,7 @@ export function renderLibraryView(container: HTMLElement): void {
     <div class="workspace-inner">
       <header class="page-header">
         <div class="page-title-block">
-          <h1 class="page-title">Games Library</h1>
+          <h1 class="page-title">Game Saya</h1>
           <p class="page-subtitle">${escapeHtml(subtitle)}</p>
         </div>
         <div class="page-actions">
@@ -305,7 +287,7 @@ export function renderLibraryView(container: HTMLElement): void {
           </button>
           <button type="button" class="btn btn--secondary" data-action="rescan" ${state.loadingLibrary ? "disabled" : ""}>
             ${icons.refresh}
-            ${state.loadingLibrary ? "Memindai..." : "Scan Ulang"}
+            ${state.loadingLibrary ? "Memindai..." : "Pindai Ulang"}
           </button>
         </div>
       </header>
@@ -313,6 +295,7 @@ export function renderLibraryView(container: HTMLElement): void {
       <div class="toolbar-row">
         <div class="filter-pills" role="group" aria-label="Filter status game">
           ${pills
+            .filter(p => state.catalog || p.id === "all" || p.id === "installed")
             .map(
               (p) => `
               <button
@@ -328,7 +311,7 @@ export function renderLibraryView(container: HTMLElement): void {
         </div>
         <div class="search-field">
           <span class="search-field__icon">${icons.search}</span>
-          <label for="library-search-input" class="sr-only">Cari game di library</label>
+          <label for="library-search-input" class="sr-only">Cari game atau folder</label>
           <input
             id="library-search-input"
             class="input"
@@ -343,8 +326,7 @@ export function renderLibraryView(container: HTMLElement): void {
         state.libraryWarnings.length > 0
           ? `<details class="warnings-banner">
               <summary>
-                <span>Peringatan Pemindai Store (${state.libraryWarnings.length}) — klik untuk detail</span>
-                <span class="badge badge--warn">Non-Fatal</span>
+                <span>Peringatan pemindaian (${state.libraryWarnings.length})</span>
               </summary>
               <ul class="warnings-banner__list">
                 ${state.libraryWarnings.map((w) => `<li><code>${escapeHtml(w)}</code></li>`).join("")}
@@ -432,13 +414,5 @@ export function renderLibraryView(container: HTMLElement): void {
     });
   });
 
-  container.querySelectorAll<HTMLButtonElement>("[data-lib-copy]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const cmd = btn.dataset.libCopy ?? "";
-      const ok = await copyToClipboard(cmd);
-      if (ok) {
-        pushToast("success", "Disalin ke Clipboard", cmd, 2600);
-      }
-    });
-  });
+  bindHintCopy(container);
 }

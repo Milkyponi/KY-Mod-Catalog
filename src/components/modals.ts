@@ -10,7 +10,6 @@ import {
   confirmExecuteInstall,
   confirmRestoreVanilla,
   openExternalUrlAction,
-  pushToast,
   setInstallWarnConfirmed,
   setSelectedInstallVariant,
   startPrepareInstall,
@@ -25,12 +24,11 @@ import {
 } from "../state/store";
 import type { FileInspectionDetail } from "../types";
 import {
-  copyToClipboard,
   escapeHtml,
-  extractCopyableCommand,
   formatBytes,
 } from "../utils/format";
 import { icons } from "../utils/icons";
+import { bindHintCopy, coverageLabel, renderCompatibility, renderHints } from "./guide";
 
 function renderInstallModal(modal: InstallModalState): string {
   const { game, step } = modal;
@@ -58,23 +56,27 @@ function renderInstallModal(modal: InstallModalState): string {
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-heading">
         <div class="modal-top">
           <div class="modal-context">
-            <span class="badge badge--accent">Pilih Varian</span>
+            <span class="badge badge--accent">Persiapan</span>
             <span class="modal-context__label">${escapeHtml(game.title)} · v${escapeHtml(game.mod.version)}</span>
           </div>
           <button type="button" class="btn--icon" data-modal-close aria-label="Tutup dialog">${icons.close}</button>
         </div>
-        <h2 class="modal-title" id="modal-heading">Pilih Varian Kontrol Lokalisasi</h2>
-        <p class="modal-body">
-          Paket mod ini menyediakan beberapa varian aset tombol. Pilih varian yang sesuai dengan perangkat yang Anda gunakan.
-        </p>
-        <div class="variant-grid" role="radiogroup" aria-label="Varian mod">
-          ${options}
+        <h2 class="modal-title" id="modal-heading">Sebelum Mengunduh Mod</h2>
+        <div class="inset-box">
+          <strong>${escapeHtml(coverageLabel(game.mod.coverage))}</strong>
+          <span>${escapeHtml(game.mod.coverage.summary)}</span>
+          <span class="inset-box__item">${escapeHtml(modal.gameRoot)}</span>
         </div>
+        ${renderCompatibility(game, state.settings?.os)}
+        ${options ? `<h3>Pilih Varian Kontrol</h3>
+          <div class="variant-grid" role="radiogroup" aria-label="Varian mod">
+            ${options}
+          </div>` : ""}
         <div class="modal-footer">
           <button type="button" class="btn btn--secondary" data-modal-close>Batal</button>
           <button type="button" class="btn btn--primary" data-action="start-prepare">
             ${icons.download}
-            Lanjutkan Pemeriksaan
+            Unduh dan Periksa (${escapeHtml(formatBytes(game.mod.archiveSizeBytes))})
           </button>
         </div>
       </div>`;
@@ -159,7 +161,7 @@ function renderInstallModal(modal: InstallModalState): string {
           <div class="modal-footer">
             <button type="button" class="btn btn--secondary" data-modal-close>Batal</button>
             <button type="button" class="btn btn--primary" data-action="execute-install" data-decision="allow_safe_only">
-              Pasang Mod Sekarang
+              Pasang Terjemahan
             </button>
           </div>
         </div>`;
@@ -210,9 +212,9 @@ function renderInstallModal(modal: InstallModalState): string {
             </div>
             <button type="button" class="btn--icon" data-modal-close aria-label="Tutup dialog">${icons.close}</button>
           </div>
-          <h2 class="modal-title" id="modal-heading">Berkas Game Tidak Cocok Versi Original</h2>
+          <h2 class="modal-title" id="modal-heading">File Game Berbeda dari Versi Asli</h2>
           <p class="modal-body">
-            ${escapeHtml(report.summary || "Beberapa berkas target memiliki hash SHA-256 yang berbeda dari daftar original katalog (kemungkinan mod lain atau patch game baru).")}
+            ${escapeHtml(report.summary || "Hash SHA-256 beberapa file berbeda dari catatan katalog. Penyebabnya bisa berupa mod lain atau pembaruan game.")}
           </p>
           <div class="inset-box inset-box--warn">
             <ul class="inset-box__list">
@@ -281,9 +283,9 @@ function renderInstallModal(modal: InstallModalState): string {
             </ul>
           </div>
           <div class="inset-box">
-            <strong>Solusi Aman — Karantina Lokal</strong>
+            <strong>Karantina Lokal</strong>
             <span class="modal-body">
-              Berkas konflik di atas akan dipindahkan dengan aman ke folder <strong>Karantina</strong> aplikasi — <strong>tidak dihapus permanen</strong> — sehingga Anda tetap dapat mengaksesnya kapan saja.
+              Aplikasi akan memindahkan file tersebut ke folder <strong>Karantina</strong>. Anda masih bisa membukanya dari Pengaturan.
             </span>
           </div>
           <div class="modal-footer">
@@ -343,7 +345,7 @@ function renderInstallModal(modal: InstallModalState): string {
 
   // Step 3: Success Screen with Platform Hints + Copy button
   if (step === "success" && modal.result) {
-    const { receipt, quarantinedItems, platformHints } = modal.result;
+    const { receipt, quarantinedItems } = modal.result;
     return `
       <div class="modal-card modal-card--success" role="dialog" aria-modal="true" aria-labelledby="modal-heading">
         <div class="modal-top">
@@ -353,10 +355,10 @@ function renderInstallModal(modal: InstallModalState): string {
           </div>
           <button type="button" class="btn--icon" data-modal-close aria-label="Tutup dialog">${icons.close}</button>
         </div>
-        <h2 class="modal-title" id="modal-heading">Lokalisasi Siap Digunakan</h2>
+        <h2 class="modal-title" id="modal-heading">Mod Terpasang</h2>
         <div class="inset-box inset-box--success">
-          <strong>${receipt.files.length} berkas berhasil diterapkan secara transaksional.</strong>
-          <span>Receipt instalasi dan backup original telah dicatat dengan aman.</span>
+          <strong>${receipt.files.length} file terpasang.</strong>
+          <span>Buka kembali Panduan Bermain dari Game Saya.</span>
         </div>
         ${
           quarantinedItems.length > 0
@@ -370,30 +372,10 @@ function renderInstallModal(modal: InstallModalState): string {
               </div>`
             : ""
         }
-        ${
-          platformHints.length > 0
-            ? `<div class="hints-box">
-                <div class="hints-box__title">Catatan Platform</div>
-                ${platformHints
-                  .map((hint, idx) => {
-                    const copyable = extractCopyableCommand(hint);
-                    return `
-                      <div class="hint-line ${copyable ? "hint-line--cmd" : ""}">
-                        <span>${escapeHtml(hint)}</span>
-                        ${
-                          copyable
-                            ? `<button type="button" class="btn btn--secondary btn--sm" data-copy-text="${escapeHtml(copyable)}" data-copy-idx="${idx}">
-                                ${icons.copy}
-                                Salin
-                              </button>`
-                            : ""
-                        }
-                      </div>`;
-                  })
-                  .join("")}
-              </div>`
-            : ""
-        }
+        <div class="hints-box">
+          <div class="hints-box__title">Panduan Bermain</div>
+          ${renderHints(game, state.settings?.os)}
+        </div>
         <div class="modal-footer">
           <button type="button" class="btn btn--primary" data-modal-close>Selesai</button>
         </div>
@@ -431,7 +413,7 @@ function renderRestoreModal(modal: RestoreModalState): string {
       <div class="modal-card modal-card--warn" role="dialog" aria-modal="true" aria-labelledby="modal-heading">
         <div class="modal-top">
           <div class="modal-context">
-            <span class="badge badge--warn">Restore Guard Aktif</span>
+            <span class="badge badge--warn">Periksa Cadangan</span>
             <span class="modal-context__label">${escapeHtml(game.title)}</span>
           </div>
           <button type="button" class="btn--icon" data-modal-close aria-label="Tutup dialog">${icons.close}</button>
@@ -454,7 +436,7 @@ function renderRestoreModal(modal: RestoreModalState): string {
         <div class="modal-footer">
           <button type="button" class="btn btn--primary" data-modal-close>Batal (Disarankan)</button>
           <button type="button" class="btn btn--warn" data-action="force-restore">
-            Paksa Restore (Berisiko)
+            Paksa Pemulihan (Berisiko)
           </button>
         </div>
       </div>`;
@@ -465,14 +447,14 @@ function renderRestoreModal(modal: RestoreModalState): string {
       <div class="modal-card modal-card--danger" role="dialog" aria-modal="true" aria-labelledby="modal-heading">
         <div class="modal-top">
           <div class="modal-context">
-            <span class="badge badge--danger">Gagal Restore</span>
+            <span class="badge badge--danger">Pemulihan Gagal</span>
             <span class="modal-context__label">${escapeHtml(game.title)}</span>
           </div>
           <button type="button" class="btn--icon" data-modal-close aria-label="Tutup dialog">${icons.close}</button>
         </div>
         <h2 class="modal-title" id="modal-heading">Tidak Dapat Memulihkan Berkas</h2>
         <div class="inset-box inset-box--danger">
-          <span class="inset-box__item--danger">${escapeHtml(modal.errorText ?? "Gagal memulihkan file original.")}</span>
+          <span class="inset-box__item--danger">${escapeHtml(modal.errorText ?? "Gagal memulihkan file asli.")}</span>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn--secondary" data-modal-close>Tutup</button>
@@ -484,17 +466,17 @@ function renderRestoreModal(modal: RestoreModalState): string {
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-heading">
       <div class="modal-top">
         <div class="modal-context">
-          <span class="badge badge--neutral">Restore Vanilla</span>
+          <span class="badge badge--neutral">Pemulihan</span>
           <span class="modal-context__label">${escapeHtml(game.title)}</span>
         </div>
         <button type="button" class="btn--icon" data-modal-close aria-label="Tutup dialog">${icons.close}</button>
       </div>
-      <h2 class="modal-title" id="modal-heading">Kembalikan Game ke Bahasa Original?</h2>
+      <h2 class="modal-title" id="modal-heading">Pulihkan File Asli?</h2>
       <p class="modal-body">
         ${
           isPakPatch
-            ? "Aplikasi akan menambal balik entry bahasa asli ke res.pak secara instan dengan hasil bit-exact sesuai kondisi sebelum mod dipasang."
-            : "Berkas mod lokalisasi akan dicabut dan file original dari backup lokal akan dikembalikan dengan pemeriksaan Restore Guard."
+            ? "Aplikasi akan mengembalikan data bahasa sebelumnya ke res.pak."
+            : "Aplikasi akan menghapus mod dan memulihkan file yang diganti dari cadangan lokal."
         }
       </p>
       <div class="inset-box">
@@ -504,7 +486,7 @@ function renderRestoreModal(modal: RestoreModalState): string {
         <button type="button" class="btn btn--secondary" data-modal-close ${step === "restoring" ? "disabled" : ""}>Batal</button>
         <button type="button" class="btn btn--primary" data-action="confirm-restore" ${step === "restoring" ? "disabled" : ""}>
           ${icons.restore}
-          ${step === "restoring" ? "Memulihkan..." : "Restore Vanilla"}
+          ${step === "restoring" ? "Memulihkan..." : "Pulihkan File Asli"}
         </button>
       </div>
     </div>`;
@@ -523,15 +505,10 @@ function renderRequestModal(modal: RequestModalState): string {
         ? "badge--accent"
         : "badge--info";
     const badgeText = isCreated
-      ? "Request Baru Dibuat"
+      ? "Pengajuan Terkirim"
       : isUpvoted
-        ? "+1 Vote Ditambahkan"
+        ? "Dukungan Tercatat"
         : "Siap Dikirim via GitHub";
-    const headingText = isCreated
-      ? `Request Terkirim — ${modal.title}`
-      : isUpvoted
-        ? `Suara (+1 Vote) Tercatat — ${modal.title}`
-        : `Request Lokalisasi — ${modal.title}`;
     const boxClass = isCreated || isUpvoted ? "inset-box inset-box--success" : "inset-box";
 
     return `
@@ -544,14 +521,14 @@ function renderRequestModal(modal: RequestModalState): string {
           </div>
           <button type="button" class="btn--icon" data-modal-close aria-label="Tutup dialog">${icons.close}</button>
         </div>
-        <h2 class="modal-title" id="modal-heading">${escapeHtml(headingText)}</h2>
+        <h2 class="modal-title" id="modal-heading">${escapeHtml(modal.title)}</h2>
         <div class="${boxClass}">
           <strong>${
             isCreated
-              ? "Issue antrean lokalisasi baru telah dibuat."
+              ? "Pengajuan terjemahan telah dikirim."
               : isUpvoted
-                ? "Game ini sudah ada di antrean — dukungan Anda telah dihitung (+1)."
-                : "Lanjutkan pengiriman melalui halaman GitHub Issue."
+                ? "Game ini sudah masuk antrean. Dukungan Anda sudah dihitung."
+                : "Pengajuan belum terkirim. Buka GitHub untuk mengirimnya."
           }</strong>
           <span>${escapeHtml(modal.response.message)}</span>
         </div>
@@ -573,12 +550,12 @@ function renderRequestModal(modal: RequestModalState): string {
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-heading">
       <div class="modal-top">
         <div class="modal-context">
-          <span class="badge badge--accent">Request Game</span>
+          <span class="badge badge--accent">Pengajuan Game</span>
           <span class="modal-context__label">Antrean Lokalisasi Milkyponi</span>
         </div>
         <button type="button" class="btn--icon" data-modal-close aria-label="Tutup dialog">${icons.close}</button>
       </div>
-      <h2 class="modal-title" id="modal-heading">Ajukan Request Lokalisasi Game</h2>
+      <h2 class="modal-title" id="modal-heading">Ajukan Terjemahan</h2>
       <p class="modal-body">
         Kirim judul game yang belum tersedia di katalog resmi agar masuk ke antrean penilaian tim lokalisasi Milky Brain.
       </p>
@@ -596,7 +573,7 @@ function renderRequestModal(modal: RequestModalState): string {
           />
         </div>
         <div class="form-field">
-          <label class="form-label" for="req-store">Platform Store / Launcher</label>
+          <label class="form-label" for="req-store">Toko atau Launcher</label>
           <select id="req-store" class="select">
             ${stores
               .map(
@@ -636,7 +613,7 @@ function renderRequestModal(modal: RequestModalState): string {
           <button type="button" class="btn btn--secondary" data-modal-close ${modal.submitting ? "disabled" : ""}>Batal</button>
           <button type="submit" class="btn btn--primary" ${modal.submitting ? "disabled" : ""}>
             ${icons.request}
-            ${modal.submitting ? "Mengirim..." : "Kirim Request"}
+            ${modal.submitting ? "Mengirim..." : "Kirim Pengajuan"}
           </button>
         </div>
       </form>
@@ -765,15 +742,7 @@ export function renderModal(container: HTMLElement): void {
   });
 
   // Copy hint buttons
-  container.querySelectorAll<HTMLButtonElement>("[data-copy-text]").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const text = btn.dataset.copyText ?? "";
-      const ok = await copyToClipboard(text);
-      if (ok) {
-        pushToast("success", "Disalin ke Clipboard", text, 2800);
-      }
-    });
-  });
+  bindHintCopy(container);
 
   // Restore modal actions
   container.querySelector<HTMLButtonElement>("[data-action='confirm-restore']")?.addEventListener("click", () => {

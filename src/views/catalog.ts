@@ -7,7 +7,8 @@ import {
   promptAddManualFolder,
   refreshCatalog,
   selectCatalogGame,
-  setActiveTab,
+  goToLibrary,
+  notify,
   setCatalogFilter,
   setCatalogSearch,
   state,
@@ -16,10 +17,23 @@ import type { CatalogFilter, CatalogGame, DetectedGameView } from "../types";
 import {
   escapeHtml,
   formatBytes,
-  strategyBackupNote,
   strategyLabel,
 } from "../utils/format";
 import { icons } from "../utils/icons";
+import { bindHintCopy, coverageLabel, renderCompatibility } from "../components/guide";
+import { catalogResults, type CatalogSort, type PlayerFilter } from "../utils/catalog";
+import { isNewerVersion } from "../utils/version";
+import "../styles/catalog.css";
+
+let playerFilter: PlayerFilter = "all";
+let sort: CatalogSort = "release";
+const playerFilters: Record<PlayerFilter, string> = {
+  all: "Semua game", local: "Ada di PC saya", missing: "Belum terpasang",
+  installed: "Sudah terpasang", updates: "Update tersedia", recent: "Terbaru",
+};
+const sortLabels: Record<CatalogSort, string> = {
+  release: "Rilis terbaru", title: "Judul A–Z", size: "Ukuran terkecil",
+};
 
 function renderDetailPanel(
   game: CatalogGame,
@@ -27,7 +41,7 @@ function renderDetailPanel(
 ): string {
   const receipt = detected?.receipt ?? state.receipts[game.id] ?? null;
   const isInstalled = Boolean(receipt);
-  const updateAvailable = Boolean(receipt && receipt.modVersion !== game.mod.version);
+  const updateAvailable = Boolean(receipt && isNewerVersion(game.mod.version, receipt.modVersion));
 
   let statusBadge = `<span class="badge badge--neutral">Belum Terdeteksi di PC</span>`;
   if (isInstalled && updateAvailable) {
@@ -46,12 +60,6 @@ function renderDetailPanel(
         ? `Epic ID ${game.storeIds.epic}`
         : `ID ${game.id}`;
 
-  const compatStores: string[] = [];
-  if (game.storeIds.steam) compatStores.push("Steam");
-  if (game.storeIds.epic) compatStores.push("Epic");
-  if (game.storeIds.gog) compatStores.push("GOG");
-  compatStores.push("Manual");
-
   let primaryCta = "";
   if (detected && isInstalled && updateAvailable) {
     primaryCta = `
@@ -62,13 +70,13 @@ function renderDetailPanel(
   } else if (detected && isInstalled) {
     primaryCta = `
       <button type="button" class="btn btn--primary btn--full" data-cat-goto-library="true">
-        Kelola di Games Library
+        Kelola di Game Saya
       </button>`;
   } else if (detected) {
     primaryCta = `
       <button type="button" class="btn btn--primary btn--full" data-cat-install="${escapeHtml(game.id)}">
         ${icons.download}
-        Pasang ke Library
+        Pasang Terjemahan
       </button>`;
   } else {
     primaryCta = `
@@ -79,7 +87,8 @@ function renderDetailPanel(
   }
 
   return `
-    <aside class="detail-panel" aria-label="Detail mod ${escapeHtml(game.title)}">
+    <aside class="detail-panel" id="catalog-detail" tabindex="-1" data-game="${escapeHtml(game.id)}" aria-label="Detail terjemahan ${escapeHtml(game.title)}">
+      <button type="button" class="btn btn--secondary btn--sm catalog-return" data-cat-return>Kembali ke daftar</button>
       <div class="detail-panel__cover-wrap">
         <img
           class="detail-panel__cover"
@@ -104,16 +113,13 @@ function renderDetailPanel(
 
       <div class="spec-box">
         <span class="spec-box__label">Cakupan</span>
-        <span class="spec-box__value">${game.mod.coverage.percent}% (${escapeHtml(game.mod.coverage.dialogueLang)})</span>
-
-        <span class="spec-box__label">UI &amp; Menu</span>
-        <span class="spec-box__value">${escapeHtml(game.mod.coverage.uiLang)}</span>
+        <span class="spec-box__value">${escapeHtml(coverageLabel(game.mod.coverage))}</span>
 
         <span class="spec-box__label">Metode</span>
         <span class="spec-box__value">${escapeHtml(strategyLabel(game.mod.strategy))}</span>
 
-        <span class="spec-box__label">Backup</span>
-        <span class="spec-box__value">${escapeHtml(strategyBackupNote(game.mod.strategy))}</span>
+        <span class="spec-box__label">Rilis</span>
+        <span class="spec-box__value">${escapeHtml(game.mod.releasedAt)}</span>
       </div>
 
       <div>
@@ -124,9 +130,9 @@ function renderDetailPanel(
       ${
         game.mod.changelog.length > 0
           ? `<details class="changelog-toggle">
-              <summary>
+              <summary id="catalog-changelog">
                 <span>Catatan Rilis (${game.mod.changelog.length})</span>
-                <span class="section-meta">${escapeHtml(game.mod.releasedAt)}</span>
+                <span aria-hidden="true" class="catalog-disclosure">▾</span>
               </summary>
               <ul class="changelog-list">
                 ${game.mod.changelog.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}
@@ -135,9 +141,8 @@ function renderDetailPanel(
           : ""
       }
 
-      <div class="compat-strip">
-        Kompatibel: ${escapeHtml(compatStores.join(", "))} · SHA-256 Terverifikasi
-      </div>
+      ${renderCompatibility(game, state.settings?.os)}
+      <div class="compat-strip">Aplikasi akan memeriksa SHA-256 paket setelah diunduh.</div>
 
       <div class="detail-actions">
         ${primaryCta}
@@ -145,7 +150,7 @@ function renderDetailPanel(
           game.mod.steamWorkshopUrl
             ? `<button type="button" class="btn btn--secondary btn--full" data-cat-external="${escapeHtml(game.mod.steamWorkshopUrl)}">
                 ${icons.external}
-                Buka via Steam Workshop (Alternatif)
+                Buka Steam Workshop
               </button>`
             : ""
         }
@@ -164,19 +169,10 @@ export function renderCatalogView(container: HTMLElement): void {
     }
   }
 
-  const query = state.catalogSearch.trim().toLowerCase();
-  const filtered = games.filter((g) => {
-    if (state.catalogFilter !== "all" && g.mod.strategy !== state.catalogFilter) {
-      return false;
-    }
-    if (!query) return true;
-    return (
-      g.title.toLowerCase().includes(query) ||
-      g.developer.toLowerCase().includes(query) ||
-      g.tags.some((t) => t.toLowerCase().includes(query)) ||
-      strategyLabel(g.mod.strategy).toLowerCase().includes(query)
-    );
-  });
+  const filtered = catalogResults(games, detectedById, state.receipts, playerFilter,
+    sort, state.catalogFilter, state.catalogSearch);
+  const previousPanel = container.querySelector<HTMLElement>("#catalog-detail");
+  const previousScroll = previousPanel?.scrollTop ?? 0;
 
   const selectedGame =
     filtered.find((g) => g.id === state.selectedCatalogGameId) ??
@@ -185,18 +181,13 @@ export function renderCatalogView(container: HTMLElement): void {
 
   const strategyFilters: Array<{ id: CatalogFilter; label: string }> = [
     { id: "all", label: "Semua" },
-    { id: "mod_folder_drop", label: "Non-Destruktif" },
+    { id: "mod_folder_drop", label: strategyLabel("mod_folder_drop") },
     { id: "file_replace", label: "Ganti File" },
     { id: "user_appdata_drop", label: "AppData" },
     { id: "heaps_pak_patch", label: "PAK Patch" },
     { id: "agar_wad_patch", label: "WAD Patch" },
     { id: "rgg_parc_patch", label: "PARC Patch" },
   ];
-
-  const countFor = (filter: CatalogFilter) =>
-    filter === "all"
-      ? games.length
-      : games.filter((g) => g.mod.strategy === filter).length;
 
   let bodyHtml = "";
   if (state.loadingCatalog && games.length === 0) {
@@ -210,12 +201,14 @@ export function renderCatalogView(container: HTMLElement): void {
       <section class="state-panel">
         <h2 class="state-panel__title">Katalog Resmi Belum Berhasil Dimuat</h2>
         <p class="state-panel__body">
-          Tidak dapat mengambil daftar mod dari repositori resmi dan tidak ada cache offline lokal. Periksa koneksi internet Anda lalu coba muat ulang.
+          ${state.settings?.config.autoCheckCatalog === false
+            ? "Pemeriksaan otomatis dimatikan. Segarkan katalog untuk menyimpan salinan lokal."
+            : "Periksa koneksi internet Anda lalu coba muat ulang."}
         </p>
         <div class="state-panel__actions">
           <button type="button" class="btn btn--primary" data-cat-refresh="true">
             ${icons.refresh}
-            Muat Ulang Katalog
+            Segarkan Katalog
           </button>
         </div>
       </section>`;
@@ -224,15 +217,12 @@ export function renderCatalogView(container: HTMLElement): void {
       <section class="state-panel">
         <h2 class="state-panel__title">Tidak Ada Mod yang Cocok</h2>
         <p class="state-panel__body">
-          Filter atau kata kunci "${escapeHtml(state.catalogSearch || "—")}" tidak cocok dengan ${totalCount} game di katalog resmi.
+          Coba ubah filter atau gunakan kata kunci lain.
         </p>
         <div class="state-panel__actions">
-          <button type="button" class="btn btn--primary" data-cat-reset="true">
-            Reset Filter
-          </button>
           <button type="button" class="btn btn--secondary" data-cat-request="true">
             ${icons.request}
-            Request Game Lain
+            Ajukan Terjemahan
           </button>
         </div>
       </section>`;
@@ -243,27 +233,30 @@ export function renderCatalogView(container: HTMLElement): void {
           ${filtered
             .map((g, idx) => {
               const detected = detectedById.get(g.id) ?? null;
-              const installed = Boolean(detected?.receipt ?? state.receipts[g.id]);
+              const receipt = detected?.receipt ?? state.receipts[g.id];
               const isSelected = selectedGame?.id === g.id;
 
-              const cornerBadge = installed
-                ? `<span class="badge badge--success">Terpasang</span>`
+              const cornerBadge = receipt
+                ? isNewerVersion(g.mod.version, receipt.modVersion)
+                  ? `<span class="badge badge--accent">Update tersedia</span>`
+                  : `<span class="badge badge--success">Terpasang</span>`
                 : detected
                   ? `<span class="badge badge--info">Ada di PC</span>`
-                  : `<span class="badge badge--neutral">v${escapeHtml(g.mod.version)}</span>`;
+                  : "";
 
               return `
                 <button
                   type="button"
                   class="catalog-card ${isSelected ? "is-selected" : ""}"
                   data-cat-select="${escapeHtml(g.id)}"
+                  aria-controls="catalog-detail"
                   aria-pressed="${isSelected}"
                 >
                   <div class="catalog-card__cover-wrap">
                     <img
                       class="catalog-card__cover"
                       src="${escapeHtml(g.coverImage)}"
-                      alt="${escapeHtml(g.title)}"
+                      alt=""
                       width="460"
                       height="215"
                       ${idx < 4 ? 'fetchpriority="high"' : 'loading="lazy"'}
@@ -279,7 +272,7 @@ export function renderCatalogView(container: HTMLElement): void {
                     <div class="catalog-card__meta">
                       <span>v${escapeHtml(g.mod.version)}</span>
                       <span>·</span>
-                      <span>${g.mod.coverage.percent}%</span>
+                      <span>Dialog ${g.mod.coverage.percent}%</span>
                       <span>·</span>
                       <span>${escapeHtml(formatBytes(g.mod.archiveSizeBytes))}</span>
                     </div>
@@ -294,18 +287,19 @@ export function renderCatalogView(container: HTMLElement): void {
   }
 
   container.innerHTML = `
-    <div class="workspace-inner">
+    <div class="workspace-inner catalog-page">
       <header class="page-header">
         <div class="page-title-block">
           <h1 class="page-title">Katalog Resmi Milkyponi</h1>
-          <p class="page-subtitle">
-            ${totalCount} game lokalisasi Bahasa Indonesia terverifikasi SHA-256
+          <p class="page-subtitle" role="status">
+            ${filtered.length} dari ${totalCount} game dengan terjemahan Bahasa Indonesia
+            ${playerFilter === "recent" ? " · 5 rilis terbaru di katalog" : ""}
           </p>
         </div>
         <div class="page-actions">
+          <label for="catalog-search-input">Cari</label>
           <div class="search-field">
             <span class="search-field__icon">${icons.search}</span>
-            <label for="catalog-search-input" class="sr-only">Cari judul game di katalog</label>
             <input
               id="catalog-search-input"
               class="input"
@@ -316,47 +310,80 @@ export function renderCatalogView(container: HTMLElement): void {
           </div>
           <button type="button" class="btn btn--secondary" data-cat-request="true">
             ${icons.request}
-            Request Game Lain
+            Ajukan Terjemahan
           </button>
         </div>
       </header>
 
-      <div class="filter-pills" role="group" aria-label="Filter strategi instalasi">
-        ${strategyFilters
-          .map(
-            (f) => `
-            <button
-              type="button"
-              class="filter-pill ${state.catalogFilter === f.id ? "is-active" : ""}"
-              data-catalog-filter="${f.id}"
-              aria-pressed="${state.catalogFilter === f.id}"
-            >
-              ${escapeHtml(f.label)} (${countFor(f.id)})
-            </button>`
-          )
-          .join("")}
+      <div class="catalog-controls">
+        <div class="filter-pills" role="group" aria-label="Filter game dan terjemahan">
+          ${Object.entries(playerFilters).map(([key, label]) => `
+            <button type="button" class="filter-pill ${playerFilter === key ? "is-active" : ""}"
+              data-cat-player="${key}" aria-pressed="${playerFilter === key}">${label}</button>`).join("")}
+        </div>
+        <div class="catalog-options">
+          <label>Urutkan
+            <select id="catalog-sort" class="select">
+              ${Object.entries(sortLabels).map(([key, label]) =>
+                `<option value="${key}" ${sort === key ? "selected" : ""}>${label}</option>`).join("")}
+            </select>
+          </label>
+          <label>Metode pemasangan
+            <select id="catalog-strategy" class="select">
+              ${strategyFilters.map(f =>
+                `<option value="${f.id}" ${state.catalogFilter === f.id ? "selected" : ""}>${f.label}</option>`).join("")}
+            </select>
+          </label>
+          <button type="button" class="btn btn--secondary btn--sm" data-cat-reset>Reset Filter</button>
+        </div>
       </div>
 
       ${bodyHtml}
     </div>`;
 
-  // Bind events
+  bindHintCopy(container);
+  const panel = container.querySelector<HTMLElement>("#catalog-detail");
+  if (panel && previousPanel?.dataset.game === panel.dataset.game) {
+    const changelog = panel.querySelector<HTMLDetailsElement>(".changelog-toggle");
+    if (changelog && previousPanel?.querySelector(".changelog-toggle[open]")) changelog.open = true;
+    panel.scrollTop = previousScroll;
+  }
+  const returnToCard = () => {
+    container.querySelector<HTMLElement>(".catalog-card.is-selected")?.focus();
+  };
+  panel?.querySelector("[data-cat-return]")?.addEventListener("click", returnToCard);
+  panel?.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !state.modal) returnToCard();
+  });
   const searchInput = container.querySelector<HTMLInputElement>("#catalog-search-input");
   searchInput?.addEventListener("input", () => {
     setCatalogSearch(searchInput.value);
   });
 
-  container.querySelectorAll<HTMLButtonElement>("[data-catalog-filter]").forEach((btn) => {
+  container.querySelectorAll<HTMLButtonElement>("[data-cat-player]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const f = btn.dataset.catalogFilter as CatalogFilter | undefined;
-      if (f) setCatalogFilter(f);
+      playerFilter = btn.dataset.catPlayer as PlayerFilter;
+      notify();
     });
   });
+  const sortSelect = container.querySelector<HTMLSelectElement>("#catalog-sort");
+  sortSelect?.addEventListener("change", () => {
+    sort = sortSelect.value as CatalogSort;
+    notify();
+  });
+  const strategy = container.querySelector<HTMLSelectElement>("#catalog-strategy");
+  strategy?.addEventListener("change", () => setCatalogFilter(strategy.value as CatalogFilter));
 
   container.querySelectorAll<HTMLButtonElement>("[data-cat-select]").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", event => {
       const id = btn.dataset.catSelect;
-      if (id) selectCatalogGame(id);
+      if (!id) return;
+      selectCatalogGame(id);
+      const detail = container.querySelector<HTMLElement>("#catalog-detail");
+      if (detail && (event.detail === 0 || window.matchMedia("(max-width: 1120px)").matches)) {
+        detail.focus({ preventScroll: true });
+        detail.scrollIntoView({ block: "nearest" });
+      }
     });
   });
 
@@ -369,8 +396,11 @@ export function renderCatalogView(container: HTMLElement): void {
   });
 
   container.querySelector<HTMLButtonElement>("[data-cat-reset]")?.addEventListener("click", () => {
-    setCatalogSearch("");
+    playerFilter = "all";
+    sort = "release";
+    state.catalogSearch = "";
     setCatalogFilter("all");
+    container.querySelector<HTMLElement>("#catalog-search-input")?.focus();
   });
 
   container.querySelectorAll<HTMLButtonElement>("[data-cat-install]").forEach((btn) => {
@@ -393,7 +423,7 @@ export function renderCatalogView(container: HTMLElement): void {
   });
 
   container.querySelector<HTMLButtonElement>("[data-cat-goto-library]")?.addEventListener("click", () => {
-    setActiveTab("library");
+    if (selectedGame) goToLibrary(selectedGame.id);
   });
 
   container.querySelectorAll<HTMLButtonElement>("[data-cat-external]").forEach((btn) => {

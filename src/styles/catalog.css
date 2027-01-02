@@ -1,0 +1,107 @@
+.catalog-controls {
+  display: grid;
+  gap: 12px;
+}
+
+.catalog-options,
+.catalog-options label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.catalog-options,
+.catalog-page .page-actions {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.catalog-options {
+  column-gap: 16px;
+}
+
+.catalog-options .select {
+  width: auto;
+  height: 32px;
+  padding: 0 30px 0 10px;
+}
+
+.catalog-page .page-actions,
+.catalog-page .search-field {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.catalog-page .catalog-card__badges {
+  flex-wrap: wrap;
+}
+
+.catalog-page .catalog-card__body {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.catalog-page .detail-panel {
+  overflow-wrap: anywhere;
+  scroll-margin: 8px;
+  padding-bottom: 0;
+  /* Reserve room for both install and optional Steam Workshop buttons. */
+  scroll-padding-bottom: 116px;
+}
+
+.catalog-page .detail-panel > * {
+  flex-shrink: 0;
+}
+
+.catalog-page .detail-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg-sidebar);
+  border-top: 1px solid var(--border);
+  padding: 10px 0 14px;
+}
+
+.catalog-page .detail-actions .btn {
+  white-space: normal;
+  height: auto;
+  min-height: 36px;
+  line-height: 1.3;
+}
+
+.catalog-page .catalog-return {
+  display: none;
+}
+
+.catalog-page .changelog-toggle[open] .catalog-disclosure {
+  transform: rotate(180deg);
+}
+
+.catalog-page .changelog-toggle summary:hover {
+  color: var(--accent-text);
+}
+
+.catalog-page :is(.catalog-card, .filter-pill, .select, summary):active {
+  background: var(--bg-active-nav);
+}
+
+@media (max-width: 1120px) {
+  .catalog-page .catalog-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .catalog-page .detail-panel {
+    position: static;
+    max-height: calc(100vh - 40px);
+  }
+
+  .catalog-page .catalog-return {
+    display: inline-flex;
+    align-self: flex-start;
+  }
+
+  .catalog-page .detail-panel__cover-wrap {
+    max-width: 460px;
+    align-self: center;
+  }
+}

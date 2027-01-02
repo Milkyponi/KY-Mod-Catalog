@@ -129,7 +129,7 @@ export function renderSettingsView(container: HTMLElement): void {
           }
           <button type="button" class="btn btn--secondary" data-settings-rescan="true">
             ${icons.refresh}
-            Scan Ulang Library
+            Pindai Ulang
           </button>
         </div>
       </header>
@@ -139,7 +139,7 @@ export function renderSettingsView(container: HTMLElement): void {
         <section class="settings-card" aria-labelledby="sec-scanners">
           <div class="settings-card__header">
             <div>
-              <h2 class="settings-card__title" id="sec-scanners">Pemindai Platform Store</h2>
+              <h2 class="settings-card__title" id="sec-scanners">Pemindaian Game</h2>
               <p class="settings-card__desc">
                 Pilih launcher yang dipindai otomatis untuk mendeteksi game dan prefix Proton/Wine.
               </p>
@@ -186,12 +186,6 @@ export function renderSettingsView(container: HTMLElement): void {
               checked: cfg.scanners.xboxExperimental,
               badge: "Eksperimental",
             })}
-            ${renderToggleRow({
-              id: "toggle-auto-catalog",
-              title: "Periksa katalog otomatis saat mulai",
-              subtitle: "Sinkronisasi manifest resmi (ETag hemat bandwidth) saat aplikasi dibuka",
-              checked: cfg.autoCheckCatalog,
-            })}
           </div>
         </section>
 
@@ -212,7 +206,7 @@ export function renderSettingsView(container: HTMLElement): void {
               <div class="path-item__box">${escapeHtml(s.dataDir)}</div>
             </div>
             <div>
-              <div class="path-item__label">Backup Vanilla</div>
+              <div class="path-item__label">Cadangan File Asli</div>
               <div class="path-item__box">${escapeHtml(s.backupDir)}</div>
             </div>
             <div>
@@ -227,7 +221,7 @@ export function renderSettingsView(container: HTMLElement): void {
 
           <div class="metrics-list">
             <div class="metrics-row">
-              <span class="metrics-row__label">Ukuran Backup Vanilla</span>
+              <span class="metrics-row__label">Ukuran Cadangan</span>
               <span class="metrics-row__val">${escapeHtml(formatBytes(s.backupSizeBytes))}</span>
             </div>
             <div class="metrics-row">
@@ -256,15 +250,20 @@ export function renderSettingsView(container: HTMLElement): void {
         <section class="settings-card" aria-labelledby="sec-appinfo">
           <div class="settings-card__header">
             <div>
-              <h2 class="settings-card__title" id="sec-appinfo">Info Aplikasi &amp; Keamanan</h2>
+              <h2 class="settings-card__title" id="sec-appinfo">Pembaruan Aplikasi dan Katalog</h2>
               <p class="settings-card__desc">
-                Katalog terkunci ke repositori resmi Milkyponi dengan verifikasi integritas sebelum ekstraksi.
+                Aplikasi memeriksa SHA-256 paket setelah diunduh, sebelum mengekstrak file.
               </p>
             </div>
-            <span class="badge badge--success">${icons.shield} Terverifikasi</span>
           </div>
 
           <div class="meta-stack">
+            ${renderToggleRow({
+              id: "toggle-auto-catalog",
+              title: "Periksa katalog otomatis saat mulai",
+              subtitle: "Jika dimatikan, aplikasi memakai salinan lokal sampai Anda memilih Segarkan Katalog.",
+              checked: cfg.autoCheckCatalog,
+            })}
             <div>
               <div class="meta-block__label">Sistem Operasi</div>
               <div class="meta-block__value">${escapeHtml(osLabel)}</div>
@@ -336,13 +335,13 @@ export function renderSettingsView(container: HTMLElement): void {
                   : ""
             }
             <div>
-              <div class="meta-block__label">Katalog Resmi (Terkunci Read-Only)</div>
+              <div class="meta-block__label">Sumber Katalog</div>
               <div class="meta-block__value meta-block__value--mono">${escapeHtml(cfg.catalogUrl)}</div>
             </div>
             <div>
               <div class="meta-block__label">Status Katalog</div>
               <div class="meta-block__value">
-                v${escapeHtml(state.catalog?.catalogVersion ?? "—")} · ${escapeHtml(catMeta.label)} (${state.catalog?.games.length ?? 0} mod)
+                ${state.catalog ? `v${escapeHtml(state.catalog.catalogVersion)} · ${escapeHtml(catMeta.label)} (${state.catalog.games.length} mod)` : "Belum tersedia"}
               </div>
             </div>
             <div>
@@ -365,13 +364,13 @@ export function renderSettingsView(container: HTMLElement): void {
               ${icons.download}
               ${state.checkingAppUpdate ? "Memeriksa..." : "Cek Pembaruan Aplikasi"}
             </button>
-            <button type="button" class="btn btn--primary btn--sm" data-settings-refresh-cat="true">
+            <button type="button" class="btn btn--primary btn--sm" data-settings-refresh-cat="true" ${state.loadingCatalog ? "disabled" : ""}>
               ${icons.refresh}
-              Sinkronkan Katalog
+              Segarkan Katalog
             </button>
             <button type="button" class="btn btn--secondary btn--sm" data-settings-request="true">
               ${icons.request}
-              Request Game Baru
+              Ajukan Terjemahan
             </button>
           </div>
         </section>

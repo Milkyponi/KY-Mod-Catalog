@@ -1,0 +1,53 @@
+.game-card__cover-badges .badge {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.game-compatibility,
+.hint-line,
+.game-guide {
+  overflow-wrap: anywhere;
+}
+
+.game-compatibility ul {
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.game-compatibility {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.game-guide summary {
+  color: var(--accent-text);
+  padding-block: 6px;
+  font-weight: 600;
+}
+
+.game-guide summary:hover,
+.game-guide summary:active {
+  text-decoration: underline;
+}
+
+.game-guide .hint-line + .hint-line {
+  margin-top: 6px;
+}
+
+.hint-line--cmd {
+  flex-wrap: wrap;
+}
+
+.hint-line--cmd > span:first-child {
+  flex: 1 1 180px;
+  user-select: text;
+}
+
+.hint-line--cmd [role=status] {
+  flex-basis: 100%;
+  font-family: var(--font-body);
+}
+
+.hint-line--cmd [role=status]:empty {
+  display: none;
+}

@@ -24,6 +24,7 @@ import type {
   UpdateCheckResult,
 } from "../types";
 import { formatUserError, parseAppError, storeLabel } from "../utils/format";
+import { changesSince, loadSnapshot, requestConfirmed, saveSnapshot, snapshot } from "./changes";
 
 export type InstallModalState = {
   type: "install";
@@ -82,6 +83,7 @@ export interface AppState {
   catalog: Catalog | null;
   catalogSource: string;
   catalogWarning: string | null;
+  catalogChanges: ReturnType<typeof changesSince>;
   receipts: Record<string, InstallReceipt>;
 
   libraryGames: DetectedGameView[];
@@ -118,7 +120,6 @@ type Listener = () => void;
 
 let nextToastId = 1;
 const listeners = new Set<Listener>();
-let lastModalTrigger: HTMLElement | null = null;
 
 export const state: AppState = {
   isTauri: api.isTauriRuntime(),
@@ -128,6 +129,7 @@ export const state: AppState = {
   catalog: null,
   catalogSource: "online",
   catalogWarning: null,
+  catalogChanges: [],
   receipts: {},
 
   libraryGames: [],
@@ -198,6 +200,16 @@ export function setActiveTab(tab: ActiveTab): void {
   notify();
 }
 
+export function goToLibrary(gameId: string): void {
+  state.librarySearch = "";
+  state.libraryFilter = "all";
+  state.activeTab = "library";
+  notify();
+  const card = document.querySelector<HTMLElement>(`[data-lib-game="${CSS.escape(gameId)}"]`);
+  card?.focus({ preventScroll: true });
+  card?.scrollIntoView({ block: "nearest" });
+}
+
 export function toggleSidebar(): void {
   state.sidebarCollapsed = !state.sidebarCollapsed;
   notify();
@@ -237,17 +249,6 @@ export function closeModal(): void {
   }
   state.modal = null;
   notify();
-  if (lastModalTrigger && document.contains(lastModalTrigger)) {
-    lastModalTrigger.focus();
-  }
-  lastModalTrigger = null;
-}
-
-function captureModalTrigger(): void {
-  const active = document.activeElement;
-  if (active instanceof HTMLElement) {
-    lastModalTrigger = active;
-  }
 }
 
 // ---------------- Data Loading & Synchronization ----------------
@@ -276,6 +277,17 @@ export async function bootstrap(): Promise<void> {
   await refreshLibrary(true);
 }
 
+let seen = loadSnapshot();
+
+export function acknowledgeChanges(): void {
+  if (!state.catalog) return;
+  seen = snapshot(state.catalog.games);
+  state.catalogChanges = [];
+  if (!saveSnapshot(seen)) {
+    pushToast("warn", "Penyimpanan tidak tersedia", "Perubahan ditandai dibaca untuk sesi ini saja.");
+  } else notify();
+}
+
 export async function refreshCatalog(forceRefresh = false, silent = false): Promise<void> {
   state.loadingCatalog = true;
   notify();
@@ -285,23 +297,30 @@ export async function refreshCatalog(forceRefresh = false, silent = false): Prom
     state.catalogSource = resp.source;
     state.catalogWarning = resp.warning;
     state.receipts = resp.receipts;
+    state.catalogChanges = changesSince(seen, resp.catalog.games, resp.receipts);
+    if (!seen && resp.catalog.games.length) {
+      seen = snapshot(resp.catalog.games);
+      saveSnapshot(seen);
+    }
     if (
       !state.selectedCatalogGameId &&
       resp.catalog.games.length > 0
     ) {
       state.selectedCatalogGameId = resp.catalog.games[0].id;
     }
+    if (forceRefresh) await refreshLibrary(true);
     if (!silent) {
       pushToast(
         resp.warning ? "warn" : "success",
         "Katalog Diperbarui",
         resp.warning ??
-          `Katalog v${resp.catalog.catalogVersion} memuat ${resp.catalog.games.length} mod resmi terverifikasi.`
+          `Katalog v${resp.catalog.catalogVersion} memuat ${resp.catalog.games.length} terjemahan.`
       );
     }
   } catch (err) {
     const info = formatUserError(err);
     state.lastError = `${info.code}: ${info.message}`;
+    state.catalogWarning = info.message;
     if (!silent) {
       pushToast("danger", info.title, info.message, 6000);
     }
@@ -369,7 +388,6 @@ export async function promptAddManualFolder(targetCatalogGame: CatalogGame | nul
     return;
   }
 
-  captureModalTrigger();
   state.modal = {
     type: "manual_folder",
     targetCatalogGame,
@@ -471,8 +489,6 @@ export function openInstallModal(
   protonPrefix: string | null,
   storeBuildId: string | null
 ): void {
-  captureModalTrigger();
-  const hasVariants = game.mod.variants.length > 0;
   const defaultVariant =
     game.mod.variants.find((v) => v.isDefault)?.id ?? game.mod.variants[0]?.id ?? null;
 
@@ -482,7 +498,7 @@ export function openInstallModal(
     gameRoot,
     protonPrefix,
     storeBuildId,
-    step: hasVariants ? "variant" : "preparing",
+    step: "variant",
     selectedVariantId: defaultVariant,
     progress: {
       gameId: game.id,
@@ -499,9 +515,6 @@ export function openInstallModal(
   };
   notify();
 
-  if (!hasVariants) {
-    void startPrepareInstall();
-  }
 }
 
 export function setSelectedInstallVariant(variantId: string): void {
@@ -648,7 +661,6 @@ export async function confirmExecuteInstall(decision: InstallDecision): Promise<
 // ---------------- Restore Vanilla Flow (with Restore Guard) ----------------
 
 export function openRestoreModal(game: DetectedGameView): void {
-  captureModalTrigger();
   state.modal = {
     type: "restore",
     game,
@@ -688,8 +700,8 @@ export async function confirmRestoreVanilla(forceRestore = false): Promise<void>
 
     pushToast(
       "success",
-      "File Vanilla Dipulihkan",
-      `${game.title}: ${res.restoredFiles} berkas dikembalikan ke kondisi original.`
+      "File Asli Dipulihkan",
+      `${game.title}: ${res.restoredFiles} file dipulihkan.`
     );
   } catch (err) {
     const parsed = parseAppError(err);
@@ -724,7 +736,6 @@ export function openRequestModal(prefill?: {
   store?: string;
   storeId?: string | null;
 }): void {
-  captureModalTrigger();
   state.modal = {
     type: "request",
     title: prefill?.title ?? "",
@@ -761,7 +772,7 @@ export async function submitGameRequestForm(): Promise<void> {
 
   try {
     const resp = await api.submitGameRequest({ title, storeName, storeId, note });
-    state.requestedTitles.add(title.toLowerCase());
+    if (requestConfirmed(resp.status)) state.requestedTitles.add(title.toLowerCase());
     if (state.modal?.type === "request") {
       state.modal = {
         ...state.modal,

@@ -1,6 +1,8 @@
 // Tauri v2 IPC bridge with clean Browser Preview fallback outside the desktop webview.
 
 import { invoke } from "@tauri-apps/api/core";
+import { isNewerVersion } from "../utils/version";
+import { version } from "../../package.json";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { openUrl as openExternalUrl } from "@tauri-apps/plugin-opener";
@@ -132,7 +134,7 @@ function buildPreviewScanResponse(catalog: Catalog): LibraryScanResponse {
       inCatalog: cg !== null,
       catalogGame: cg,
       receipt: rec,
-      updateAvailable: Boolean(cg && rec && rec.modVersion !== cg.mod.version),
+      updateAvailable: Boolean(cg && rec && isNewerVersion(cg.mod.version, rec.modVersion)),
     };
   });
   const scannedStores: string[] = [];
@@ -565,10 +567,10 @@ export async function checkAppUpdate(): Promise<UpdateCheckResult> {
   }
   await delay(220);
   return {
-    currentVersion: "0.1.0",
-    latestVersion: "0.1.0",
+    currentVersion: version,
+    latestVersion: version,
     updateAvailable: false,
-    releaseNotes: "Mode Pratinjau Browser: aplikasi menggunakan versi terbaru (v0.1.0).",
+    releaseNotes: "Pemeriksaan pembaruan tersedia di aplikasi desktop.",
     publishedAt: null,
     releasePageUrl: "https://github.com/Milkyponi/KY-Mod-Catalog/releases",
     assetName: null,

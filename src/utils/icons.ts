@@ -1,6 +1,6 @@
 // Minimal custom geometric SVG icon set (1.75px stroke, zero emoji, aria-hidden).
 
-const BASE = 'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"';
+const BASE = 'width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"';
 
 export const icons = {
   library: `<svg viewBox="0 0 20 20" ${BASE}><rect x="2.5" y="3.5" width="6" height="13" rx="1"/><rect x="11.5" y="3.5" width="6" height="6" rx="1"/><rect x="11.5" y="12" width="6" height="4.5" rx="1"/></svg>`,

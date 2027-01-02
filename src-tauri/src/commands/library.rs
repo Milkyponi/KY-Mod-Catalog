@@ -6,7 +6,7 @@ use crate::state::{
 use kymod_core::{
     save_config, scan_library, slugify, validate_manual_folder, AppConfig, Catalog, CatalogGame,
     DetectedGame, InstallReceipt, ManualFolderMatch, ManualGameEntry, ScanContext, ScannerConfig,
-    StoreKind,
+    SemVer, StoreKind,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
@@ -123,10 +123,8 @@ pub async fn add_manual_folder(
             .unwrap_or_else(|| {
                 let receipts = load_all_receipts(&app_state.paths);
                 let receipt = receipts.get(&game_id).cloned();
-                let update_available = match (&matched_catalog_game, &receipt) {
-                    (Some(cg), Some(r)) => r.mod_version != cg.mod_spec.version,
-                    _ => false,
-                };
+                let update_available =
+                    mod_update_available(matched_catalog_game.as_ref(), receipt.as_ref());
                 DetectedGameView {
                     id: game_id,
                     title: fallback_title,
@@ -239,6 +237,15 @@ fn run_library_scan(app_state: &AppState) -> LibraryScanResponse {
     }
 }
 
+fn mod_update_available(game: Option<&CatalogGame>, receipt: Option<&InstallReceipt>) -> bool {
+    let (Some(game), Some(receipt)) = (game, receipt) else {
+        return false;
+    };
+    let installed = SemVer::parse(&receipt.mod_version);
+    let available = SemVer::parse(&game.mod_spec.version);
+    matches!((installed, available), (Ok(current), Ok(latest)) if latest > current)
+}
+
 fn to_detected_game_view(
     detected: DetectedGame,
     catalog_map: &HashMap<&str, &CatalogGame>,
@@ -246,10 +253,7 @@ fn to_detected_game_view(
 ) -> DetectedGameView {
     let catalog_game = catalog_map.get(detected.game_id.as_str()).map(|g| (*g).clone());
     let receipt = receipts.get(&detected.game_id).cloned();
-    let update_available = match (&catalog_game, &receipt) {
-        (Some(cg), Some(r)) => r.mod_version != cg.mod_spec.version,
-        _ => false,
-    };
+    let update_available = mod_update_available(catalog_game.as_ref(), receipt.as_ref());
 
     DetectedGameView {
         id: detected.game_id,
@@ -312,5 +316,53 @@ fn paths_equivalent(a: &str, b: &str) -> bool {
         ca.eq_ignore_ascii_case(&cb)
     } else {
         ca == cb
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn library_only_advertises_newer_mod_versions() {
+        let detected: DetectedGame = serde_json::from_value(json!({
+            "gameId":"test","title":"Test","store":"manual","installRoot":"/test"
+        }))
+        .unwrap();
+        for (installed, available, expected) in [
+            ("1.10.0", "1.9.0", false),
+            ("1.9.0", "1.10.0", true),
+            ("V1.0.0", "1.0.0+build", false),
+            ("1.0.0", "1.0.0-rc.1", false),
+            ("1.0.0-rc.1", "1.0.0", true),
+            ("unknown", "1.0.0", false),
+            ("1.0.0", "unknown", false),
+        ] {
+            let game: CatalogGame = serde_json::from_value(json!({
+                "id":"test","title":"Test","developer":"","coverImage":"",
+                "mod":{
+                    "version":available,"releasedAt":"","author":"","strategy":"file_replace",
+                    "coverage":{"percent":100,"dialogueLang":"id","uiLang":"id","summary":""},
+                    "downloadUrl":"","archiveSizeBytes":0,"archiveSha256":""
+                }
+            }))
+            .unwrap();
+            let receipt = serde_json::from_value(json!({
+                "schemaVersion":1,"gameId":"test","modVersion":installed,
+                "strategy":"file_replace","installRoot":"/test","store":"manual",
+                "installedAt":"","backupIsVanilla":true
+            }))
+            .unwrap();
+            let view = to_detected_game_view(
+                detected.clone(),
+                &HashMap::from([("test", &game)]),
+                &BTreeMap::from([("test".to_string(), receipt)]),
+            );
+            assert_eq!(
+                view.update_available, expected,
+                "{installed} -> {available}"
+            );
+        }
     }
 }

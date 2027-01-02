@@ -105,6 +105,11 @@ pub fn validate_catalog_entries(catalog: &Catalog, policy: &UrlPolicy) -> AppRes
     Ok(())
 }
 
+/// Reads the disk cache without contacting the configured catalog source.
+pub fn load_cached_catalog(cache_dir: &Path, policy: &UrlPolicy) -> AppResult<Catalog> {
+    load_and_validate_catalog_file(&cache_dir.join(CATALOG_CACHE_FILE), policy)
+}
+
 /// Fetches, validates, and caches `catalog.json`.
 ///
 /// - `file://...` URLs load directly from the local filesystem for creator
@@ -146,7 +151,7 @@ pub fn fetch_catalog(
 
     match send_catalog_get(&agent, &initial_url, cached_etag.as_deref(), policy) {
         Ok(CatalogHttpResponse::NotModified) => {
-            let catalog = load_and_validate_catalog_file(&cache_json_path, policy)?;
+            let catalog = load_cached_catalog(cache_dir, policy)?;
             Ok(FetchCatalogResult {
                 catalog,
                 source: CatalogSource::NotModifiedCache,
@@ -176,7 +181,7 @@ pub fn fetch_catalog(
         Err(AppError::UrlRejected { url, reason }) => Err(AppError::UrlRejected { url, reason }),
         Err(net_err) => {
             if cache_json_path.is_file() {
-                if let Ok(catalog) = load_and_validate_catalog_file(&cache_json_path, policy) {
+                if let Ok(catalog) = load_cached_catalog(cache_dir, policy) {
                     return Ok(FetchCatalogResult {
                         catalog,
                         source: CatalogSource::OfflineCache,

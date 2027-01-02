@@ -1,5 +1,6 @@
 //! Shared application state, structured IPC error envelope, and common helpers.
 
+use kymod_core::catalog::fetcher::load_cached_catalog;
 use kymod_core::{
     fetch_catalog, load_config, load_receipt, resolve_catalog_url, resolve_current_app_paths,
     AppConfig, AppError, AppPaths, Catalog, CatalogSource, InstallReceipt, StoreKind, UrlPolicy,
@@ -103,19 +104,43 @@ impl AppState {
         *guard = cached;
     }
 
-    /// Returns the cached catalog or fetches/loads it from remote/offline cache.
+    /// Scans and installs use the same automatic check policy as startup.
     pub fn ensure_catalog(&self) -> Result<CachedCatalog, AppError> {
-        if let Some(cached) = self.cached_catalog() {
-            return Ok(cached);
+        self.load_catalog(false)
+    }
+
+    /// Only a manual refresh may bypass a disabled automatic check.
+    pub fn load_catalog(&self, force_refresh: bool) -> Result<CachedCatalog, AppError> {
+        if !force_refresh {
+            if let Some(cached) = self.cached_catalog() {
+                return Ok(cached);
+            }
         }
 
         let cfg = self.current_config();
-        let url = resolve_catalog_url(&cfg.catalog_url);
-        let fetched = fetch_catalog(&url, &self.paths.cache_dir, &UrlPolicy::default())?;
-        let cached = CachedCatalog {
-            catalog: fetched.catalog,
-            source: fetched.source,
-            warning: fetched.warning,
+        let policy = UrlPolicy::default();
+        let cached = if force_refresh || cfg.auto_check_catalog {
+            let url = resolve_catalog_url(&cfg.catalog_url);
+            let fetched = fetch_catalog(&url, &self.paths.cache_dir, &policy)?;
+            CachedCatalog {
+                catalog: fetched.catalog,
+                source: fetched.source,
+                warning: fetched.warning,
+            }
+        } else {
+            let catalog = load_cached_catalog(&self.paths.cache_dir, &policy).map_err(|err| {
+                AppError::Validation {
+                    field: "catalogCache".into(),
+                    reason: format!(
+                        "Cache katalog tidak tersedia. Segarkan katalog secara manual. ({err})"
+                    ),
+                }
+            })?;
+            CachedCatalog {
+                catalog,
+                source: CatalogSource::OfflineCache,
+                warning: None,
+            }
         };
         self.set_cached_catalog(Some(cached.clone()));
         Ok(cached)
@@ -249,5 +274,71 @@ mod tests {
         assert_eq!(&ts[10..11], "T");
         assert_eq!(&ts[13..14], ":");
         assert_eq!(&ts[16..17], ":");
+    }
+
+    fn write_catalog(path: &Path, version: &str) {
+        let manifest = serde_json::json!({
+            "schemaVersion": 1,
+            "catalogVersion": version,
+            "updatedAt": "",
+            "minAppVersion": "1.0.0"
+        });
+        fs::write(path, manifest.to_string()).unwrap();
+    }
+
+    fn catalog_state(dir: &Path) -> AppState {
+        let source = dir.join("source.json");
+        write_catalog(&source, "2.0.0");
+        let config = AppConfig {
+            auto_check_catalog: false,
+            catalog_url: tauri::Url::from_file_path(source).unwrap().to_string(),
+            ..Default::default()
+        };
+        AppState {
+            paths: AppPaths {
+                config_dir: dir.join("config"),
+                data_dir: dir.join("data"),
+                cache_dir: dir.to_owned(),
+            },
+            config: Arc::new(Mutex::new(config)),
+            catalog: Default::default(),
+            active_downloads: Default::default(),
+            detected_stores: Default::default(),
+        }
+    }
+
+    #[test]
+    fn disabled_auto_check_reads_only_the_disk_cache() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = catalog_state(dir.path());
+        write_catalog(&dir.path().join("catalog.json"), "1.0.0");
+        let cached = state.ensure_catalog().unwrap();
+        assert_eq!(cached.catalog.catalog_version, "1.0.0");
+        assert_eq!(cached.source, CatalogSource::OfflineCache);
+        assert!(cached.warning.is_none());
+
+        let refreshed = state.load_catalog(true).unwrap();
+        assert_eq!(refreshed.catalog.catalog_version, "2.0.0");
+        assert_eq!(refreshed.source, CatalogSource::LocalFile);
+        assert_eq!(
+            state.ensure_catalog().unwrap().catalog.catalog_version,
+            "2.0.0"
+        );
+    }
+
+    #[test]
+    fn disabled_auto_check_never_fetches_on_missing_or_invalid_cache() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = catalog_state(dir.path());
+        assert!(state.ensure_catalog().is_err());
+        fs::write(dir.path().join("catalog.json"), "not json").unwrap();
+        assert!(state.ensure_catalog().is_err());
+        assert!(state.cached_catalog().is_none());
+
+        AppState::lock_unpoisoned(&state.config).auto_check_catalog = true;
+        assert_eq!(
+            state.ensure_catalog().unwrap().source,
+            CatalogSource::LocalFile
+        );
     }
 }

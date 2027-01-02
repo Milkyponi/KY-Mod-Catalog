@@ -36,6 +36,7 @@ jobs:
         run: |
           npm ci
           npx tsc --noEmit
+          npm test
           npm run build
 
       - name: Run Rust workspace tests & Clippy

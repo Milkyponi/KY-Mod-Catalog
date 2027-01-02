@@ -48,7 +48,7 @@ export function storeLabel(store: StoreKind | string): string {
 export function strategyLabel(strategy: InstallStrategy): string {
   switch (strategy) {
     case "mod_folder_drop":
-      return "Non-Destruktif";
+      return "Tanpa Mengubah File Asli";
     case "file_replace":
       return "Ganti File";
     case "user_appdata_drop":

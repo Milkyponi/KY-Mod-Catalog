@@ -1,6 +1,8 @@
 // Browser preview fallback data (used ONLY when running outside Tauri webview).
 // Uses the real 11 official Milkyponi catalog entries and realistic sample local games.
 
+import { isNewerVersion } from "../utils/version";
+import { version } from "../../package.json";
 import type {
   AppConfig,
   Catalog,
@@ -538,7 +540,7 @@ export function createPreviewSettings(
   return {
     config,
     os: "linux",
-    appVersion: "0.1.0",
+    appVersion: version,
     dataDir: "~/.local/share/ky-mod-catalog",
     backupDir: "~/.local/share/ky-mod-catalog/backups",
     quarantineDir: "~/.local/share/ky-mod-catalog/quarantine",
@@ -574,7 +576,7 @@ export function createPreviewLibrary(
       inCatalog: true,
       catalogGame: lies,
       receipt: rec,
-      updateAvailable: rec ? rec.modVersion !== lies.mod.version : false,
+      updateAvailable: rec ? isNewerVersion(lies.mod.version, rec.modVersion) : false,
     });
   }
 
@@ -591,7 +593,7 @@ export function createPreviewLibrary(
       inCatalog: true,
       catalogGame: witcher,
       receipt: rec,
-      updateAvailable: rec ? rec.modVersion !== witcher.mod.version : false,
+      updateAvailable: rec ? isNewerVersion(witcher.mod.version, rec.modVersion) : false,
     });
   }
 
@@ -608,7 +610,7 @@ export function createPreviewLibrary(
       inCatalog: true,
       catalogGame: deadCells,
       receipt: rec,
-      updateAvailable: rec ? rec.modVersion !== deadCells.mod.version : false,
+      updateAvailable: rec ? isNewerVersion(deadCells.mod.version, rec.modVersion) : false,
     });
   }
 
@@ -625,7 +627,7 @@ export function createPreviewLibrary(
       inCatalog: true,
       catalogGame: hades,
       receipt: rec,
-      updateAvailable: rec ? rec.modVersion !== hades.mod.version : false,
+      updateAvailable: rec ? isNewerVersion(hades.mod.version, rec.modVersion) : false,
     });
   }
 
